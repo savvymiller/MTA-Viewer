@@ -225,3 +225,17 @@ change or discover it otherwise) rather than shipping a fixed default - avoids t
 extremely common IoT-device failure mode of a shared hardcoded password across every unit.
 Required by `POST /api/config` and `POST /api/restart` via HTTP Basic Auth
 (`AsyncWebServerRequest::authenticate`).
+
+## Phase 7: what "done" means without hardware
+
+Every phase of the original plan is implemented and automatically tested - 111 total
+automated test cases across four languages/runtimes (11 JS, 65 Python, 35 native C++
+doctest cases covering 4224 assertions) plus two full PlatformIO builds
+(`pio run -e esp32-s3`, `pio run -e esp32-s3 -t buildfs`) that must stay green. None of
+that substitutes for running on the actual board: DMA timing, panel driver quirks, PSRAM
+allocation behavior under real memory pressure, and the AP/STA Wi-Fi state machine are all
+things that can only be partially reasoned about from source and a datasheet. Every place
+in this document and in `docs/WIRING.md`/`docs/HARDWARE_CHECKLIST.md` that says
+"confirmed" refers to something read directly from the manufacturer's own source code or
+a live network/TLS probe - not something tested on hardware - and the checklist is the
+honest, explicit list of what still needs that physical verification.
