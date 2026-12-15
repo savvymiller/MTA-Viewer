@@ -94,6 +94,13 @@ def write_font_header(font):
 #pragma once
 #include <stdint.h>
 
+// PROGMEM is an AVR/ESP32-ism (defined by Arduino.h). This header must stay
+// includable from host-native code (tests/native, [env:native]) too, so it's
+// a no-op there rather than a hard dependency on Arduino.h.
+#ifndef PROGMEM
+#define PROGMEM
+#endif
+
 #define FONT_GLYPH_WIDTH {w}
 #define FONT_GLYPH_HEIGHT {h}
 #define FONT_GLYPH_SPACING {font["glyph_spacing"]}

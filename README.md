@@ -13,7 +13,7 @@ physical hardware arrival; see `docs/HARDWARE_CHECKLIST.md` for what's still unt
 | 2 | MTA GTFS-Realtime integration (Python) | Done |
 | 3 | Local REST API / dev server | Done |
 | 4 | Configuration website | Done |
-| 5 | Firmware skeleton (PlatformIO) | Not started |
+| 5 | Firmware skeleton (PlatformIO) | Done |
 | 6 | Firmware integration | Not started |
 | 7 | Docs + hardware checklist | Not started |
 
@@ -84,14 +84,24 @@ curl -X POST http://localhost:8765/api/config -H 'Content-Type: application/json
 
 See `docs/API.md` for the full endpoint contract.
 
+## Firmware (Phase 5+)
+
+```sh
+pio run -e esp32-s3        # must compile cleanly (no hardware/upload needed to verify this)
+scripts/run_native_tests.sh  # host-native unit tests for the pure-logic modules
+```
+
+See `docs/WIRING.md` (Phase 7) for the physical pin table and
+`docs/ARCHITECTURE.md` for why `platform = espressif32@8.0.0` is pinned
+(the vendored HUB75 library needs an Arduino-ESP32 core in the 3.3.x line).
+
 ## Running Tests
 
 ```sh
 node --test tests/js/**/*.test.js   # or: npm test
 python3 -m pytest tests/python/
+scripts/run_native_tests.sh
 ```
-
-Native C++ test commands will be added here as Phase 5 lands.
 
 ## Development Tooling
 

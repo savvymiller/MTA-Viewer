@@ -1,0 +1,19 @@
+# Custom partition table for the Waveshare ESP32-S3-RGB-Matrix (ESP32-S3-N32R16,
+# 32MB flash). None of PlatformIO/Arduino-ESP32's stock partition tables go past
+# 16MB, so this is hand-authored for this board.
+#
+# Dual OTA app slots (6MB each) so firmware updates have a safe rollback slot.
+# The remaining ~20MB goes to a single "spiffs"-labeled data partition used for
+# LittleFS (the label name is a legacy convention from the SPIFFS era - the
+# Arduino LittleFS library looks up a partition by this label regardless of
+# which filesystem format is actually written to it). The config site assets
+# in data/ are at most a few hundred KB; the large partition just leaves
+# generous headroom rather than needing to be resized later.
+#
+# Name,     Type, SubType,  Offset,    Size,      Flags
+nvs,        data, nvs,      0x9000,    0x5000,
+otadata,    data, ota,      0xe000,    0x2000,
+app0,       app,  ota_0,    0x10000,   0x600000,
+app1,       app,  ota_1,    0x610000,  0x600000,
+spiffs,     data, spiffs,   0xc10000,  0x13e0000,
+coredump,   data, coredump, 0x1ff0000, 0x10000,

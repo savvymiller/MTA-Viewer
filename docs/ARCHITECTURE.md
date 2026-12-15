@@ -122,3 +122,39 @@ specific station (from `data/stations.json`, not a hardcoded list), colored via 
 `ROUTE_COLORS` table `render_core.js` uses for the LED preview - so a Brooklyn station never
 shows a Staten Island Railway chip, and the color the user sees while configuring is exactly
 the color that will render on the sign.
+
+## Phase 5: Pinned platform version, found by actually building for the target
+
+`platformio.ini` pins `platform = espressif32@8.0.0` rather than floating on latest
+(9.0.0 at this writing). This wasn't a guess made up front - `pio run -e esp32-s3` was
+first attempted against the latest platform and failed with a real compile error in the
+*vendored* HUB75 library's ESP32-S3 GDMA driver (`gdma_new_ahb_channel()` called with a
+signature that only matches an older ESP-IDF). Waveshare's own example directory name
+(`arduino_v3.3.7`) was the clue: 8.0.0 bundles Arduino-ESP32 core 3.3.12 (same 3.3.x line),
+9.0.0 bundles a newer core whose IDF changed that function's signature. This is exactly the
+"flagged assumption" risk called out in the original plan (driver library version
+compatibility, unverifiable without hardware) - it turned out to be a toolchain pinning
+issue rather than the driver logic itself, and was fully resolved without hand-editing the
+vendored library.
+
+Pure-logic C++ modules (`renderer`, `arrivals`, `settings_validation`) are ported from, not
+generated from, their JS/Python siblings, each with independently-derived test expectations
+(see `tests/native/*.cpp`) - this caught two real bugs during the port, not just in theory:
+1. `gtfs::buildArrivals` originally truncated to `maxOutArrivals` *during* the filter pass,
+   before sorting - which would keep whichever N events happened to appear first in
+   arbitrary input order, not the N soonest arrivals. Fixed by filtering into a bounded
+   scratch buffer, sorting, then truncating. Covered by a dedicated out-of-order regression
+   test.
+2. A test (not the renderer) initially conflated "no station configured at all"
+   (`has_station = false`, which correctly shows a "NO STATION" fallback, matching
+   `render_core.js`) with "a station with an empty name" (the actual scenario in
+   `tests/fixtures/pixels/empty_arrival_board.json`). Both are now covered as distinct
+   cases.
+
+### Known limitation carried into Phase 6
+
+`gtfs::buildArrivals` takes already-resolved destination name strings rather than looking
+them up itself (unlike `simulator/arrivals.py`, which does the stop-ID-to-name resolution
+inline) - the on-device lookup against `data/stations.json` needs ArduinoJson and belongs in
+the Phase 6 `gtfs_parser.cpp` glue, which has access to the loaded station DB; keeping it
+out of this pure module is intentional, not an oversight.
