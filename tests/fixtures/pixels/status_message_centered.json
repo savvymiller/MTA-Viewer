@@ -1,0 +1,11 @@
+{
+  "description": "Status message 'CONNECTING' (10 chars) at scale1 centered: textWidth=10*6-1=59, x=floor((64-59)/2)=2, row.y=13. Glyph 'C' row0 = 01111 (col0 unlit, col1-4 lit).",
+  "layout_id": "status",
+  "state": {
+    "status": { "message": "CONNECTING", "severity": "info" }
+  },
+  "checks": [
+    { "x": 2, "y": 13, "rgb": [0, 0, 0], "note": "glyph 'C' row0 col0 unlit" },
+    { "x": 3, "y": 13, "rgb": [255, 255, 255], "note": "glyph 'C' row0 col1 lit -> white status text" }
+  ]
+}

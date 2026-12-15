@@ -1,0 +1,9 @@
+{
+  "name": "subway-display",
+  "private": true,
+  "type": "module",
+  "description": "No npm dependencies: this file only enables native ESM + `node --test` for tests/js.",
+  "scripts": {
+    "test": "node --test tests/js/**/*.test.js"
+  }
+}

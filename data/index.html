@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>NYC Subway Arrival Display</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+<header class="app-header">
+  <h1>NYC Subway Arrival Display</h1>
+  <span id="source-badge" class="badge badge-simulated">SOURCE: SIMULATED</span>
+</header>
+
+<main class="app-main">
+  <section class="preview-pane">
+    <div class="matrix-frame">
+      <canvas id="matrix-canvas" width="640" height="320" aria-label="64 by 32 LED matrix preview"></canvas>
+    </div>
+    <p class="matrix-caption">64&times;32 pixels &middot; simulated 160&times;80&nbsp;mm panel</p>
+  </section>
+
+  <section class="controls-pane" id="controls-pane">
+    <h2>Display</h2>
+
+    <label class="control">
+      <span>Layout</span>
+      <select id="layout-select">
+        <option value="arrival_board">Arrival Board</option>
+        <option value="single_train">Single Train</option>
+        <option value="clock">Clock</option>
+        <option value="status">Status</option>
+      </select>
+    </label>
+
+    <label class="control">
+      <span>Brightness <output id="brightness-out">80%</output></span>
+      <input type="range" id="brightness-slider" min="0" max="100" value="80" />
+    </label>
+
+    <label class="control">
+      <span>Scroll speed <output id="scroll-speed-out">20 px/s</output></span>
+      <input type="range" id="scroll-speed-slider" min="0" max="60" value="20" />
+    </label>
+
+    <h2>Data Source</h2>
+
+    <label class="control control-inline">
+      <input type="radio" name="data-source" value="simulated" checked />
+      <span>Simulated (offline demo data)</span>
+    </label>
+    <label class="control control-inline">
+      <input type="radio" name="data-source" value="live" />
+      <span>Live (requires local dev server)</span>
+    </label>
+
+    <div class="control" id="simulated-controls">
+      <span>Demo scenario</span>
+      <button id="next-scenario-btn" type="button">Next station &rarr;</button>
+    </div>
+
+    <h2 id="config-section-heading" style="display:none">Station &amp; Network Configuration</h2>
+    <div id="config-section"></div>
+
+    <div class="status-line">
+      <span id="status-text">Rendering simulated demo data.</span>
+      <span id="last-update"></span>
+    </div>
+  </section>
+</main>
+
+<footer class="app-footer">
+  <span>Firmware target: Waveshare ESP32-S3-RGB-Matrix &middot; 64&times;32 P2.5 HUB75 panel</span>
+</footer>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>

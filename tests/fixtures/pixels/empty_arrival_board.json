@@ -1,0 +1,9 @@
+{
+  "description": "Arrival board with no station and no arrivals must render as a fully black frame (no stray pixels).",
+  "layout_id": "arrival_board",
+  "state": {
+    "station": { "name": "" },
+    "arrivals": []
+  },
+  "all_zero": true
+}

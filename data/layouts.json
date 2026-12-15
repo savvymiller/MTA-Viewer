@@ -1,0 +1,105 @@
+{
+  "arrival_board": {
+    "label": "Arrival Board",
+    "description": "Station name header plus up to 3 arrival rows",
+    "max_arrivals": 3,
+    "rows": [
+      {
+        "id": "header",
+        "y": 0,
+        "height": 8,
+        "type": "station_header"
+      },
+      {
+        "id": "arrival_0",
+        "y": 8,
+        "height": 8,
+        "type": "arrival_line",
+        "arrival_index": 0
+      },
+      {
+        "id": "arrival_1",
+        "y": 16,
+        "height": 8,
+        "type": "arrival_line",
+        "arrival_index": 1
+      },
+      {
+        "id": "arrival_2",
+        "y": 24,
+        "height": 8,
+        "type": "arrival_line",
+        "arrival_index": 2
+      }
+    ]
+  },
+  "single_train": {
+    "label": "Single Train",
+    "description": "One large route bullet, destination, and a large countdown",
+    "max_arrivals": 1,
+    "rows": [
+      {
+        "id": "header",
+        "y": 0,
+        "height": 16,
+        "type": "single_train_header"
+      },
+      {
+        "id": "countdown",
+        "y": 16,
+        "height": 16,
+        "type": "single_train_countdown"
+      }
+    ]
+  },
+  "clock": {
+    "label": "Clock",
+    "description": "Large NYC time, date, and the next arriving train",
+    "max_arrivals": 1,
+    "rows": [
+      {
+        "id": "time",
+        "y": 0,
+        "height": 16,
+        "type": "clock_time"
+      },
+      {
+        "id": "date",
+        "y": 16,
+        "height": 8,
+        "type": "clock_date"
+      },
+      {
+        "id": "next",
+        "y": 24,
+        "height": 8,
+        "type": "next_train_line"
+      }
+    ]
+  },
+  "status": {
+    "label": "Status",
+    "description": "Full-panel status message (Wi-Fi connecting, API failure, no arrivals)",
+    "max_arrivals": 0,
+    "rows": [
+      {
+        "id": "icon",
+        "y": 2,
+        "height": 8,
+        "type": "status_icon_line"
+      },
+      {
+        "id": "message",
+        "y": 13,
+        "height": 8,
+        "type": "status_message_line"
+      },
+      {
+        "id": "submessage",
+        "y": 23,
+        "height": 8,
+        "type": "status_submessage_line"
+      }
+    ]
+  }
+}

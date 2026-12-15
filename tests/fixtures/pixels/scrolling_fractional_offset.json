@@ -1,0 +1,16 @@
+{
+  "description": "Regression test: real elapsed-time scroll offsets are fractional (e.g. 72.262), not whole pixels. A Uint8ClampedArray silently drops writes at non-integer indices, so scrolling text must still render (not vanish) when scroll_offset has a fractional part. destX=10 for arrival_index 0, destMaxWidth=47 (64-10-5(countdown '2' width)-2), text 'UPTOWN VAN CORTLANDT PARK' (25 chars) needs scrolling; at offset 72.262 character index 12 ('O' of CORTLANDT) lands at cx=9.738 -> floor 9, partially clipped but must still paint at least one pixel in the destination column range.",
+  "layout_id": "arrival_board",
+  "state": {
+    "station": { "name": "" },
+    "arrivals": [
+      { "route": "1", "destination": "VAN CORTLANDT PARK", "direction": "UPTOWN", "minutes": 2 }
+    ],
+    "scroll_offset": 72.26199999994043
+  },
+  "checks_any_lit": {
+    "y_range": [9, 14],
+    "x_range": [10, 50],
+    "note": "destination text region must have at least one lit pixel; a fractional-index bug previously dropped all of them"
+  }
+}

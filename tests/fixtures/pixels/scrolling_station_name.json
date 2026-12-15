@@ -1,0 +1,13 @@
+{
+  "description": "Station name longer than 64px at scroll_offset=0 must render its first glyph at x=0 unshifted (scroll = offset mod period = 0). Glyph '1' col2 is its only lit column in row 0.",
+  "layout_id": "arrival_board",
+  "state": {
+    "station": { "name": "123456789012345678901234567890" },
+    "arrivals": [],
+    "scroll_offset": 0
+  },
+  "checks": [
+    { "x": 0, "y": 0, "rgb": [0, 0, 0], "note": "glyph '1' row0 col0 unlit" },
+    { "x": 2, "y": 0, "rgb": [255, 255, 255], "note": "glyph '1' row0 col2 lit -> white station text" }
+  ]
+}

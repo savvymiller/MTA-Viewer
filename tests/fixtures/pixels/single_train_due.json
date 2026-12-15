@@ -1,0 +1,14 @@
+{
+  "description": "Single-train countdown with minutes=0 must render 'DUE' (not '0') at scale 2 and must NOT render the 'MIN' suffix. Position derived manually: textWidth('DUE',2)=34, x=floor((64-34)/2)=15, row.y=16 so drawText y=17. Glyph 'D' row0 = 11110 at scale 2.",
+  "layout_id": "single_train",
+  "state": {
+    "arrivals": [
+      { "route": "4", "destination": "UTICA AV", "minutes": 0 }
+    ]
+  },
+  "checks": [
+    { "x": 15, "y": 17, "rgb": [255, 176, 0], "note": "glyph 'D' row0 col0 lit, scale2 top-left pixel" },
+    { "x": 23, "y": 17, "rgb": [0, 0, 0], "note": "glyph 'D' row0 col4 unlit" },
+    { "x": 53, "y": 23, "rgb": [0, 0, 0], "note": "MIN label must be suppressed when minutes<=0 (DUE)" }
+  ]
+}

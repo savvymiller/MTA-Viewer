@@ -1,0 +1,16 @@
+{
+  "description": "First arrival row with 1-train bullet (official red #EE352E) and a 1-digit amber countdown '5'. Pixel positions derived manually from the 8x8 bullet mask, the glyph '5' bitmap in design/font_source.json, and row.y=8 for arrival_index 0 (not by running the renderer).",
+  "layout_id": "arrival_board",
+  "state": {
+    "station": { "name": "" },
+    "arrivals": [
+      { "route": "1", "destination": "SOUTH FERRY", "minutes": 5 }
+    ]
+  },
+  "checks": [
+    { "x": 0, "y": 8, "rgb": [0, 0, 0], "note": "bullet mask top-left corner is unlit (rounded corner)" },
+    { "x": 1, "y": 8, "rgb": [238, 53, 46], "note": "bullet mask col1 row0 lit -> route 1 red" },
+    { "x": 59, "y": 9, "rgb": [255, 176, 0], "note": "glyph '5' row0 col0 lit at countdown x=64-5=59, y=row.y+1=9" },
+    { "x": 63, "y": 9, "rgb": [255, 176, 0], "note": "glyph '5' row0 col4 lit" }
+  ]
+}

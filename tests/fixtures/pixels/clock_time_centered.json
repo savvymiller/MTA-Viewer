@@ -1,0 +1,12 @@
+{
+  "description": "Clock time '12:45' at scale 2, centered. textWidth('12:45',2)=58, x=floor((64-58)/2)=3, row.y=0. Glyph '1' row0 = 00100 (col2 lit only) at scale2.",
+  "layout_id": "clock",
+  "state": {
+    "clock": { "time": "12:45", "date": "" },
+    "arrivals": []
+  },
+  "checks": [
+    { "x": 3, "y": 0, "rgb": [0, 0, 0], "note": "glyph '1' row0 col0 unlit" },
+    { "x": 7, "y": 0, "rgb": [255, 255, 255], "note": "glyph '1' row0 col2 lit, scale2 top-left pixel -> white" }
+  ]
+}
