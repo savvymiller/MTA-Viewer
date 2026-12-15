@@ -1,0 +1,12 @@
+{
+  "description": "Phase 4 config site 'text color' setting must recolor primary text (clock time) but not the countdown/status colors. Using text_color #00FF00, glyph '1' row0 col2 lit at scale2 same position as clock_time_centered.json.",
+  "layout_id": "clock",
+  "state": {
+    "clock": { "time": "12:45", "date": "" },
+    "arrivals": [],
+    "text_color": "#00FF00"
+  },
+  "checks": [
+    { "x": 7, "y": 0, "rgb": [0, 255, 0], "note": "primary clock text recolored to the configured text_color" }
+  ]
+}

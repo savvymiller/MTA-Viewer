@@ -59,12 +59,85 @@
       <button id="next-scenario-btn" type="button">Next station &rarr;</button>
     </div>
 
-    <h2 id="config-section-heading" style="display:none">Station &amp; Network Configuration</h2>
-    <div id="config-section"></div>
-
     <div class="status-line">
       <span id="status-text">Rendering simulated demo data.</span>
       <span id="last-update"></span>
+    </div>
+  </section>
+</main>
+
+<main class="app-main config-main">
+  <section class="controls-pane">
+    <h2>Stations</h2>
+
+    <label class="control">
+      <span>Search stations</span>
+      <input type="text" id="station-search-input" placeholder="e.g. Times Sq, Atlantic Av" autocomplete="off" />
+    </label>
+    <div class="search-results" id="station-search-results" hidden></div>
+
+    <div id="configured-stations-list"></div>
+
+    <h2>Display</h2>
+
+    <label class="control">
+      <span>Number of arrivals shown</span>
+      <select id="num-arrivals-select">
+        <option value="1">1</option>
+        <option value="2">2</option>
+        <option value="3">3</option>
+      </select>
+    </label>
+
+    <label class="control">
+      <span>Text color</span>
+      <input type="color" id="text-color-input" value="#ffffff" />
+    </label>
+
+    <label class="control">
+      <span>Station rotation interval (seconds)</span>
+      <input type="number" id="rotation-interval-input" min="5" max="300" value="10" />
+    </label>
+
+    <label class="control control-inline">
+      <input type="checkbox" id="clock-enabled-input" checked />
+      <span>Include Clock mode in rotation</span>
+    </label>
+
+    <h2>Nighttime Dimming</h2>
+
+    <label class="control control-inline">
+      <input type="checkbox" id="night-dimming-enabled-input" />
+      <span>Automatically dim at night</span>
+    </label>
+
+    <div class="form-grid">
+      <label class="control">
+        <span>Start hour</span>
+        <select id="night-start-hour-select"></select>
+      </label>
+      <label class="control">
+        <span>End hour</span>
+        <select id="night-end-hour-select"></select>
+      </label>
+    </div>
+
+    <label class="control">
+      <span>Night brightness <output id="night-brightness-out">20%</output></span>
+      <input type="range" id="night-brightness-input" min="0" max="100" value="20" />
+    </label>
+
+    <div class="control">
+      <button id="save-config-btn" class="primary" type="button">Save Configuration</button>
+      <span id="save-status" class="status-text"></span>
+    </div>
+  </section>
+
+  <section class="controls-pane">
+    <h2>Network &amp; Device</h2>
+    <div id="device-status" class="device-status">Connect to the local dev server to see live device status.</div>
+    <div class="control">
+      <button id="restart-btn" class="danger" type="button">Restart Device</button>
     </div>
   </section>
 </main>

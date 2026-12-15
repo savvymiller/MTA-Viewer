@@ -192,10 +192,18 @@ function drawRowBackground(fb, y, height) {
   fillRect(fb, 0, y, MATRIX_WIDTH, height, COLOR_BLACK);
 }
 
+// User-configurable primary text color (config site "Text color" setting).
+// Countdown (amber), secondary labels (grey), and status/error screens stay
+// fixed to match real subway sign conventions and keep error text legible
+// regardless of the user's chosen color.
+function primaryColor(state) {
+  return state.text_color || COLOR_WHITE;
+}
+
 function renderStationHeader(fb, row, state) {
   drawRowBackground(fb, row.y, row.height);
   const name = state.station?.name ?? "NO STATION";
-  drawScrollingText(fb, 0, row.y, MATRIX_WIDTH, name, COLOR_WHITE, 1, state.scroll_offset ?? 0);
+  drawScrollingText(fb, 0, row.y, MATRIX_WIDTH, name, primaryColor(state), 1, state.scroll_offset ?? 0);
 }
 
 function renderArrivalLine(fb, row, state) {
@@ -208,7 +216,7 @@ function renderArrivalLine(fb, row, state) {
   const destX = 10;
   const destMaxWidth = MATRIX_WIDTH - destX - countdownWidth - 2;
   const dest = (arrival.direction ? arrival.direction + " " : "") + (arrival.destination ?? "");
-  drawScrollingText(fb, destX, row.y + 1, Math.max(destMaxWidth, 0), dest, COLOR_WHITE, 1, state.scroll_offset ?? 0);
+  drawScrollingText(fb, destX, row.y + 1, Math.max(destMaxWidth, 0), dest, primaryColor(state), 1, state.scroll_offset ?? 0);
   drawText(fb, MATRIX_WIDTH - countdownWidth, row.y + 1, countdownText, COLOR_AMBER, 1);
 }
 
@@ -222,7 +230,7 @@ function renderSingleTrainHeader(fb, row, state) {
   drawRouteBullet(fb, 2, row.y, arrival.route, 8);
   const scale = 1;
   const dest = arrival.destination ?? "";
-  drawScrollingText(fb, 12, row.y + 4, MATRIX_WIDTH - 14, dest, COLOR_WHITE, scale, state.scroll_offset ?? 0);
+  drawScrollingText(fb, 12, row.y + 4, MATRIX_WIDTH - 14, dest, primaryColor(state), scale, state.scroll_offset ?? 0);
 }
 
 function renderSingleTrainCountdown(fb, row, state) {
@@ -244,7 +252,7 @@ function renderClockTime(fb, row, state) {
   const scale = 2;
   const w = textWidth(time, scale);
   const x = Math.max(0, Math.floor((MATRIX_WIDTH - w) / 2));
-  drawText(fb, x, row.y, time, COLOR_WHITE, scale);
+  drawText(fb, x, row.y, time, primaryColor(state), scale);
 }
 
 function renderClockDate(fb, row, state) {
@@ -267,7 +275,7 @@ function renderNextTrainLine(fb, row, state) {
   const countdownWidth = textWidth(countdownText, 1);
   drawText(fb, MATRIX_WIDTH - countdownWidth, row.y, countdownText, COLOR_AMBER, 1);
   const destMaxWidth = MATRIX_WIDTH - 10 - countdownWidth - 2;
-  drawScrollingText(fb, 10, row.y, Math.max(destMaxWidth, 0), arrival.destination ?? "", COLOR_WHITE, 1, state.scroll_offset ?? 0);
+  drawScrollingText(fb, 10, row.y, Math.max(destMaxWidth, 0), arrival.destination ?? "", primaryColor(state), 1, state.scroll_offset ?? 0);
 }
 
 function renderStatusIconLine(fb, row, state) {

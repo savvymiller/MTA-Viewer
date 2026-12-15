@@ -12,7 +12,7 @@ physical hardware arrival; see `docs/HARDWARE_CHECKLIST.md` for what's still unt
 | 1 | Browser LED matrix simulator | Done |
 | 2 | MTA GTFS-Realtime integration (Python) | Done |
 | 3 | Local REST API / dev server | Done |
-| 4 | Configuration website | Not started |
+| 4 | Configuration website | Done |
 | 5 | Firmware skeleton (PlatformIO) | Not started |
 | 6 | Firmware integration | Not started |
 | 7 | Docs + hardware checklist | Not started |

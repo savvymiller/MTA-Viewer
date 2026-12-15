@@ -91,3 +91,34 @@ A feed-fetch failure is modeled as data, not an HTTP error: `/api/arrivals` alwa
 `200` with `source: "live"` or `source: "error"` in the body, reserving real HTTP error
 codes for malformed requests (bad/missing params, unknown station). This matches the
 "never present stale/simulated data as live, but never crash either" requirement.
+
+## Phase 4: One settings object, not two
+
+The "Simulated"/"Live" radio only ever controls where *arrival data* comes from (built-in
+demo scenarios vs. the real API) - display settings (brightness, layout, text color, scroll
+speed, etc.) are a single `ui.config` object in `app.js` regardless of that toggle, loaded
+from `GET /api/config` at startup (falling back to a client-side `CLIENT_DEFAULT_CONFIG`
+constant, kept manually in sync with `simulator/config_schema.py`'s `DEFAULT_CONFIG`, if no
+backend is reachable - this is what keeps the standalone no-backend Phase 1 workflow
+working unchanged). Editing a control mutates `ui.config` and re-renders the preview
+instantly; "Save Configuration" is the only action that calls `POST /api/config`, and the
+validated server response becomes the new `ui.config` afterward - so the preview can never
+silently drift from what would actually be persisted.
+
+Device/backend health (`GET /api/status`, the Network & Device panel) is polled regardless
+of the Simulated/Live toggle - it was initially (incorrectly) gated behind `dataSource ===
+"live"` during development, which left the panel permanently showing its "unreachable"
+placeholder even with the server running. Caught via manual browser testing, not an
+automated test (there's nothing to assert against without a visual check), so fixed inline
+rather than left as a known issue.
+
+Station rotation is purely a client-side concern: the server has no notion of "the active
+station," it just answers whatever `station=<id>` is in the request. `app.js` tracks
+`activeStationIndex` and elapsed time itself and always passes an explicit `station` param,
+so the firmware can replicate the identical rotation loop without any new server-side state.
+
+Route chips in the station editor always show *every* route that actually serves that
+specific station (from `data/stations.json`, not a hardcoded list), colored via the same
+`ROUTE_COLORS` table `render_core.js` uses for the LED preview - so a Brooklyn station never
+shows a Staten Island Railway chip, and the color the user sees while configuring is exactly
+the color that will render on the sign.

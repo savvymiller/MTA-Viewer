@@ -183,27 +183,83 @@ button.danger { background: var(--error); border-color: var(--error); color: #ff
 }
 
 /* --- Config site additions (Phase 4) --- */
+.config-main {
+  margin-top: 0;
+  padding-top: 0;
+}
+
 .station-row {
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 0.5rem;
-  padding: 0.4rem 0.5rem;
+  padding: 0.6rem 0.6rem;
   background: #0f1115;
   border: 1px solid var(--panel-border);
   border-radius: 6px;
+  margin-bottom: 0.5rem;
 }
+
+.station-row-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.station-row-routes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.3rem;
+}
+
+.station-row-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.icon-btn {
+  background: transparent;
+  border: none;
+  color: var(--text-dim);
+  cursor: pointer;
+  font-size: 0.9rem;
+  padding: 0.1rem 0.3rem;
+}
+.icon-btn:hover { color: var(--error); }
 
 .route-chip {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 1.4rem;
-  height: 1.4rem;
+  width: 1.5rem;
+  height: 1.5rem;
   border-radius: 50%;
-  font-size: 0.68rem;
+  font-size: 0.65rem;
   font-weight: 700;
   flex: none;
+  cursor: pointer;
+  border: 2px solid transparent;
+  opacity: 0.35;
 }
+
+.route-chip.selected {
+  opacity: 1;
+  border-color: #fff;
+}
+
+.device-status {
+  font-size: 0.82rem;
+  color: var(--text-dim);
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.3rem 0.75rem;
+}
+.device-status dt { color: var(--text-dim); }
+.device-status dd { margin: 0; color: var(--text); text-align: right; }
 
 .search-results {
   max-height: 180px;
