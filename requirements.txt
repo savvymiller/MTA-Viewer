@@ -1,0 +1,2 @@
+# Runtime dependencies for simulator/ (the local dev server and GTFS client).
+protobuf

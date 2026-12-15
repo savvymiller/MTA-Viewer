@@ -10,7 +10,7 @@ physical hardware arrival; see `docs/HARDWARE_CHECKLIST.md` for what's still unt
 | Phase | Description | Status |
 |---|---|---|
 | 1 | Browser LED matrix simulator | Done |
-| 2 | MTA GTFS-Realtime integration (Python) | Not started |
+| 2 | MTA GTFS-Realtime integration (Python) | Done |
 | 3 | Local REST API / dev server | Not started |
 | 4 | Configuration website | Not started |
 | 5 | Firmware skeleton (PlatformIO) | Not started |
@@ -53,16 +53,36 @@ python3 -m http.server 8765
 Select "Simulated" to see built-in demo data, or "Live" once `simulator/sim_server.py`
 exists (Phase 3) to proxy real MTA arrivals.
 
+## MTA GTFS-Realtime Integration (Phase 2)
+
+```sh
+pip install --user -r requirements-dev.txt
+
+# One-time: compile proto/*.proto into simulator/_pb/ (gitignored)
+scripts/gen_proto_python.sh
+
+# One-time (or whenever you want fresh station data): downloads the static
+# GTFS feed + the NY State station-complexes dataset, writes data/stations.json
+python3 scripts/gen_stations.py
+
+# Record a live feed snapshot as a test fixture
+python3 scripts/record_fixture.py ace
+```
+
+No API key is required for the MTA subway GTFS-Realtime feeds (see
+`simulator/gtfs_feeds.py` for the endpoint list and route-to-feed mapping).
+
 ## Running Tests
 
 ```sh
 node --test tests/js/**/*.test.js   # or: npm test
+python3 -m pytest tests/python/
 ```
 
-Python and native C++ test commands will be added here as Phases 2 and 5 land.
+Native C++ test commands will be added here as Phase 5 lands.
 
 ## Development Tooling
 
-- Python 3.11+
+- Python 3.11+ (`pip install --user -r requirements-dev.txt`)
 - PlatformIO Core (`pip install --user platformio`) — added to `PATH` via `~/.zshrc`
 - Node.js 18+ (used only for `node --test`, zero npm dependencies)

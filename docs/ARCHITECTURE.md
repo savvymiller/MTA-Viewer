@@ -42,3 +42,37 @@ CSS `aspect-ratio` on the `<canvas>` replaced element, which was unreliable in t
 but unavailable; the render loop checks for that and forces `layouts.status` regardless of
 which layout the user has selected, so a Wi-Fi/API failure never shows a half-populated
 arrival board or single-train view — it always shows an explicit, honest error screen.
+
+## Phase 2: Station database is built from two sources, not one
+
+The bare static GTFS feed (`stops.txt`) has no concept of "station complex" (e.g. Times
+Sq-42 St spans 5 separate GTFS parent stop IDs across the IRT/BMT/IND divisions and the
+42 St Shuttle) and no borough field. Rather than inventing a complex-grouping heuristic
+(e.g. "group stations with an identical name"), `scripts/gen_stations.py` cross-references
+NY State's official "MTA Subway Stations and Complexes" dataset
+(`data.ny.gov`, dataset `5f5g-n3cz`), which already provides complex grouping, borough, and
+the list of constituent GTFS stop IDs per complex. Per-stop route lists (which routes stop
+at *this specific* GTFS parent ID within a multi-stop complex) still come from the real
+GTFS join (`trips.txt` → `stop_times.txt`), not from the complexes dataset's aggregate
+"daytime routes" column, so route/direction filtering can target the exact right physical
+platform rather than the whole complex.
+
+Direction-specific stop IDs are read directly from `stops.txt`'s `parent_station` field
+(child stops ending in `N`/`S`) rather than assumed from the well-known NYCT convention,
+even though in practice every child stop in the current feed does follow it — this keeps
+the generator correct if that ever changes instead of silently mis-mapping.
+
+## Phase 2: Destination resolution via last remaining stop, not headsign
+
+GTFS-Realtime `TripUpdate` doesn't carry a destination headsign — `scripts/gen_stations.py`
+and `simulator/arrivals.py` instead resolve "destination" as the station name of the last
+`StopTimeUpdate` in each trip's remaining stops (the terminal), which is the standard
+technique transit apps use for this feed. Verified against live recorded data in
+`tests/fixtures/gtfs/*.pb` (see `tests/python/test_gtfs_decode.py` and `test_arrivals.py`),
+not just synthetic cases — e.g. a real 2-train recorded at Times Sq-42 St correctly resolved
+to "Whitehall St-South Ferry" / "Wakefield-241 St" depending on direction.
+
+Canceled trips, missing predictions (feeds with departure-only times), duplicate
+`(trip_id, stop_id)` pairs, and stale feed headers are all covered by synthetic
+protobuf messages built directly in `test_gtfs_decode.py` rather than relying on a live
+recording happening to contain one of these edge cases.
