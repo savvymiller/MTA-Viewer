@@ -14,7 +14,7 @@ physical hardware arrival; see `docs/HARDWARE_CHECKLIST.md` for what's still unt
 | 3 | Local REST API / dev server | Done |
 | 4 | Configuration website | Done |
 | 5 | Firmware skeleton (PlatformIO) | Done |
-| 6 | Firmware integration | Not started |
+| 6 | Firmware integration | Done |
 | 7 | Docs + hardware checklist | Not started |
 
 ## Hardware
@@ -87,8 +87,11 @@ See `docs/API.md` for the full endpoint contract.
 ## Firmware (Phase 5+)
 
 ```sh
-pio run -e esp32-s3        # must compile cleanly (no hardware/upload needed to verify this)
+pio run -e esp32-s3          # must compile cleanly (no hardware/upload needed to verify this)
+pio run -e esp32-s3 -t buildfs  # builds the LittleFS image from data/ (uploadfs needs the real device)
 scripts/run_native_tests.sh  # host-native unit tests for the pure-logic modules
+
+scripts/gen_proto_cpp.sh     # regenerate lib/pb_generated/*.pb.{h,c} after editing proto/*.proto or *.options
 ```
 
 See `docs/WIRING.md` (Phase 7) for the physical pin table and

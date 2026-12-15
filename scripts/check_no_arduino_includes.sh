@@ -14,6 +14,8 @@ PURE_FILES=(
   "include/gtfs/arrivals.h"
   "src/config/settings_validation.cpp"
   "include/config/settings_validation.h"
+  "src/gtfs/gtfs_parser.cpp"
+  "include/gtfs/gtfs_parser.h"
 )
 
 FORBIDDEN_PATTERN='^[[:space:]]*#include[[:space:]]*[<"](Arduino\.h|WiFi\.h|Preferences\.h|ESPAsyncWebServer\.h|FS\.h|LittleFS\.h)[>"]'

@@ -1,0 +1,5 @@
+# Nanopb field-size bounds for the NYCT extension fields. train_id examples
+# observed in tests/fixtures/gtfs/*.pb look like "02 0119  241/SFT" (~20 chars).
+NyctTripDescriptor.train_id          max_size:32
+NyctStopTimeUpdate.scheduled_track   max_size:4
+NyctStopTimeUpdate.actual_track      max_size:4

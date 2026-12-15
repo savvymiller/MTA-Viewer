@@ -158,3 +158,70 @@ them up itself (unlike `simulator/arrivals.py`, which does the stop-ID-to-name r
 inline) - the on-device lookup against `data/stations.json` needs ArduinoJson and belongs in
 the Phase 6 `gtfs_parser.cpp` glue, which has access to the loaded station DB; keeping it
 out of this pure module is intentional, not an oversight.
+
+## Phase 6: nanopb decode is real, found two more sizing bugs by actually decoding real data
+
+`src/gtfs/gtfs_parser.cpp` does real protobuf decoding (not a stub) via Nanopb, and - like
+`renderer`/`arrivals`/`settings_validation` - turned out to be host-testable too, since
+Nanopb's runtime and the generated `lib/pb_generated/*.pb.c` have no Arduino/ESP32
+dependency (only the HTTPS fetch in `net/mta_client.cpp` is genuinely ESP32-specific).
+`tests/native/test_gtfs_parser.cpp` decodes the *same* `tests/fixtures/gtfs/*.pb` files
+`tests/python/test_gtfs_decode.py` does, cross-validating the two decoders against
+identical real-world bytes - exactly the design goal from the original plan.
+
+Getting there surfaced two real sizing problems, both found by decoding actual recorded
+feeds rather than synthetic test data:
+1. `transit_realtime_FeedMessage` is ~1.6MB once sized generously (`proto/gtfs-realtime.
+   options`) - Nanopb's default 16-bit field offsets only address structs up to 64KB.
+   Needed `-DPB_FIELD_32BIT`, defined identically for *every* environment that compiles
+   the generated code (a mismatched definition between translation units compiled with and
+   without it is an ODR violation) - factored into a shared `[common_nanopb]` section in
+   `platformio.ini` for exactly that reason.
+2. `TripUpdate.stop_time_update` was first bounded to `max_count:48` as a "generous"
+   guess. Decoding the real `numbered.pb` fixture failed outright - an actual recorded trip
+   had 54 remaining stops (an express run early in its journey, before thinning out to
+   local stops). Bumped to 64. This is why the plan called for validating nanopb sizing
+   against real fixtures rather than guessing: the guess was wrong by more than 10%, and
+   silently truncated/failed rather than being merely tight.
+
+Also dropped unused `FeedEntity`/`TripUpdate` sub-messages (`vehicle`, `alert`, `shape`,
+`stop`, `trip_modifications`, `trip_properties`, `stop_time_properties`) via
+`type:FT_IGNORE` - this display only ever reads `trip_update`, and those fields would have
+pushed the fixed struct from ~1.65MB to ~2.5MB for data that's simply discarded.
+
+**Known, deliberate scope cut**: the NYCT extension fields (`train_id`, `is_assigned`,
+`direction`) are decoded by the Python simulator but NOT by the firmware. Nanopb's
+extension mechanism requires wiring a `pb_extension_t` onto each individual sub-message
+*instance* before it's decoded, which doesn't compose with eagerly decoding a whole fixed
+array of up to 200 entities in one `pb_decode()` call - correctly supporting it would need
+per-instance decode callbacks, a meaningfully larger undertaking for fields that are purely
+informational (direction is derived from which stop ID matched, N or S suffix, never from
+the NYCT direction enum; train_id/is_assigned are never rendered). Documented in
+`include/gtfs/gtfs_parser.h` rather than silently shipped as a subtle bug.
+
+## Phase 6: real TLS root CA, not setInsecure()
+
+`include/net/mta_root_ca.h` embeds the actual "Amazon Root CA 1" certificate, fetched
+directly from the live endpoint (`openssl s_client -connect api-endpoint.mta.info:443
+-showcerts`) rather than skipping verification. The root (not the leaf or intermediate,
+which rotate far more often) is embedded specifically because it's the long-lived trust
+anchor (valid until 2037) - the leaf expires 2027-02-25, and re-fetching this file is the
+documented fix if the feed ever starts failing TLS verification with a chain error.
+
+## Phase 6: network I/O runs on a separate FreeRTOS task from rendering
+
+`src/main.cpp` pins a dedicated task (`networkTask`, core 0) that owns all MTA fetch/decode
+work and writes results into a small mutex-protected cache; the render loop (`loop()`, core
+1 by Arduino's convention) only ever reads that cache. This directly satisfies "network
+requests must not interrupt display rendering" - a stalled HTTPS request (the MTA feed, or
+a slow Wi-Fi network) blocks only the network task, never the frame that's already being
+pushed to the panel via DMA.
+
+## Phase 6: local auth is a device-specific generated password, not a hardcoded one
+
+`net::device_auth` generates an admin password derived from the chip's MAC address on
+first boot (logged once via Serial, since there's no on-device display input method to
+change or discover it otherwise) rather than shipping a fixed default - avoids the
+extremely common IoT-device failure mode of a shared hardcoded password across every unit.
+Required by `POST /api/config` and `POST /api/restart` via HTTP Basic Auth
+(`AsyncWebServerRequest::authenticate`).

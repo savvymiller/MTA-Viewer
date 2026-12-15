@@ -1,0 +1,38 @@
+# Nanopb field-size bounds for gtfs-realtime.proto, tuned against real
+# recorded feeds in tests/fixtures/gtfs/*.pb (the largest, "numbered", had
+# ~139 entities). These are generous but intentionally NOT unbounded - a
+# fixed-size struct keeps decode memory bounded and predictable, allocated
+# from PSRAM (see src/gtfs/gtfs_parser.cpp) rather than stack/static SRAM.
+# Re-tune (scripts/record_fixture.py + inspect) if a feed ever exceeds these.
+
+transit_realtime.FeedMessage.entity            max_count:200
+
+transit_realtime.FeedHeader.gtfs_realtime_version max_size:8
+transit_realtime.FeedHeader.feed_version       max_size:8
+
+transit_realtime.FeedEntity.id                 max_size:48
+
+transit_realtime.TripDescriptor.trip_id        max_size:40
+transit_realtime.TripDescriptor.route_id       max_size:8
+transit_realtime.TripDescriptor.start_time     max_size:12
+transit_realtime.TripDescriptor.start_date     max_size:12
+
+# Observed max in recorded fixtures: 54 (numbered.pb, an express run early in
+# its trip with many remaining local stops) - 64 leaves headroom.
+transit_realtime.TripUpdate.stop_time_update   max_count:64
+transit_realtime.TripUpdate.StopTimeUpdate.stop_id max_size:8
+
+# This display only ever reads TripUpdate (arrivals/departures) - the other
+# FeedEntity payload types and a few unused TripUpdate sub-messages are real
+# GTFS-RT fields we will never touch, so they're dropped from the generated
+# struct entirely (not just size-bounded) to keep the fixed decode buffer
+# much smaller than embedding all of them would cost.
+transit_realtime.FeedEntity.vehicle             type:FT_IGNORE
+transit_realtime.FeedEntity.alert               type:FT_IGNORE
+transit_realtime.FeedEntity.shape               type:FT_IGNORE
+transit_realtime.FeedEntity.stop                type:FT_IGNORE
+transit_realtime.FeedEntity.trip_modifications  type:FT_IGNORE
+transit_realtime.TripUpdate.vehicle             type:FT_IGNORE
+transit_realtime.TripUpdate.trip_properties     type:FT_IGNORE
+transit_realtime.TripUpdate.StopTimeUpdate.stop_time_properties type:FT_IGNORE
+transit_realtime.TripDescriptor.modified_trip   type:FT_IGNORE
