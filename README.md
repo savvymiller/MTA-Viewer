@@ -11,7 +11,7 @@ physical hardware arrival; see `docs/HARDWARE_CHECKLIST.md` for what's still unt
 |---|---|---|
 | 1 | Browser LED matrix simulator | Done |
 | 2 | MTA GTFS-Realtime integration (Python) | Done |
-| 3 | Local REST API / dev server | Not started |
+| 3 | Local REST API / dev server | Done |
 | 4 | Configuration website | Not started |
 | 5 | Firmware skeleton (PlatformIO) | Not started |
 | 6 | Firmware integration | Not started |
@@ -71,6 +71,18 @@ python3 scripts/record_fixture.py ace
 
 No API key is required for the MTA subway GTFS-Realtime feeds (see
 `simulator/gtfs_feeds.py` for the endpoint list and route-to-feed mapping).
+
+## Running the Local Dev Server (Phase 3+)
+
+```sh
+python3 simulator/sim_server.py --port 8765
+# open http://localhost:8765/ , then configure a station via POST /api/config
+# (the Phase 4 config website does this through the UI; until then, curl works):
+curl -X POST http://localhost:8765/api/config -H 'Content-Type: application/json' \
+  -d '{"stations":[{"complex_id":"611","routes":["1","2","3"],"direction":"both"}]}'
+```
+
+See `docs/API.md` for the full endpoint contract.
 
 ## Running Tests
 

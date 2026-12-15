@@ -76,3 +76,18 @@ Canceled trips, missing predictions (feeds with departure-only times), duplicate
 `(trip_id, stop_id)` pairs, and stale feed headers are all covered by synthetic
 protobuf messages built directly in `test_gtfs_decode.py` rather than relying on a live
 recording happening to contain one of these edge cases.
+
+## Phase 3: `/api/arrivals` resolves multiple feeds per request
+
+A single configured "station" can be a multi-division complex (e.g. Times Sq-42 St has 5
+separate GTFS parent stops across 4 different realtime feeds: `numbered`, `7`, `ace`,
+`nqrw`). `simulator/sim_server.py`'s `_fetch_arrivals` resolves the unique set of feeds
+needed to cover the requested routes (via `gtfs_feeds.feed_for_route`), fetches only those,
+and merges+sorts the results - never fetches all 9 feeds when a station only needs one.
+Verified end-to-end against live data in the browser (see commit message), not just via
+the Python test suite.
+
+A feed-fetch failure is modeled as data, not an HTTP error: `/api/arrivals` always returns
+`200` with `source: "live"` or `source: "error"` in the body, reserving real HTTP error
+codes for malformed requests (bad/missing params, unknown station). This matches the
+"never present stale/simulated data as live, but never crash either" requirement.
