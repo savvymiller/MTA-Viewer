@@ -104,6 +104,23 @@ void networkTask(void*) {
   }
 }
 
+// Mirrors data/app.js's isNightNow()/effectiveBrightness() - that JS version
+// only ever affected the browser preview; nothing in the firmware itself
+// applied night_dimming to the physical panel at all, so the config was
+// saved/validated/round-tripped correctly but had zero real effect.
+bool isNightNow(int hour) {
+  const auto& nd = config::currentConfig().night_dimming;
+  if (!nd.enabled) return false;
+  if (nd.start_hour == nd.end_hour) return false;
+  if (nd.start_hour < nd.end_hour) return hour >= nd.start_hour && hour < nd.end_hour;
+  return hour >= nd.start_hour || hour < nd.end_hour;  // wraps past midnight
+}
+
+int effectiveBrightnessPercent(int hour) {
+  const auto& cfg = config::currentConfig();
+  return isNightNow(hour) ? cfg.night_dimming.dim_brightness : cfg.brightness;
+}
+
 DisplayState buildDisplayState() {
   DisplayState state;
   const config::Config& cfg = config::currentConfig();
@@ -232,7 +249,12 @@ void loop() {
     else if (strcmp(mode, "clock") == 0) layout = &kClock;
   }
   renderFrame(fb, state, *layout);
-  g_driver.show(fb, static_cast<uint8_t>(config::currentConfig().brightness * 255 / 100));
+
+  time_t nowTime = time(nullptr);
+  struct tm local;
+  localtime_r(&nowTime, &local);
+  int brightnessPercent = effectiveBrightnessPercent(local.tm_hour);
+  g_driver.show(fb, static_cast<uint8_t>(brightnessPercent * 255 / 100));
 
   delay(16);
 }
