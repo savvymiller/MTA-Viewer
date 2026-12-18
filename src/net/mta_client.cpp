@@ -12,6 +12,16 @@ namespace {
 constexpr int kMaxAttempts = 3;
 constexpr uint32_t kBaseBackoffMs = 500;
 constexpr uint32_t kConnectTimeoutMs = 8000;
+// Separate from kConnectTimeoutMs on purpose: this is an INACTIVITY timeout
+// for the body-read phase (reset on every byte received), not a fixed total
+// duration. A real ~50-65KB feed over home Wi-Fi + TLS, especially when
+// several feeds are fetched back-to-back for a multi-division station
+// complex, can legitimately take longer than 8s without actually being
+// stalled - confirmed on physical hardware as the cause of inconsistent,
+// randomly-missing routes (see docs/ARCHITECTURE.md): a shared fixed 8s
+// deadline cut slow-but-progressing downloads off mid-stream, and the
+// truncated result was silently accepted as success (see below).
+constexpr uint32_t kReadInactivityTimeoutMs = 8000;
 }  // namespace
 
 int fetchFeed(const char* url, uint8_t* buffer, size_t bufferSize) {
@@ -47,8 +57,9 @@ int fetchFeed(const char* url, uint8_t* buffer, size_t bufferSize) {
 
     WiFiClient* stream = http.getStreamPtr();
     size_t totalRead = 0;
-    uint32_t deadline = millis() + kConnectTimeoutMs;
-    while (http.connected() && totalRead < bufferSize && millis() < deadline) {
+    uint32_t lastProgressMs = millis();
+    while (http.connected() && totalRead < bufferSize) {
+      if (millis() - lastProgressMs > kReadInactivityTimeoutMs) break;  // genuinely stalled, not just slow
       size_t avail = stream->available();
       if (avail == 0) {
         delay(10);
@@ -58,12 +69,19 @@ int fetchFeed(const char* url, uint8_t* buffer, size_t bufferSize) {
       int n = stream->readBytes(buffer + totalRead, toRead);
       if (n <= 0) break;
       totalRead += n;
+      lastProgressMs = millis();
       if (contentLength > 0 && totalRead >= static_cast<size_t>(contentLength)) break;
     }
     http.end();
 
-    if (totalRead > 0) return static_cast<int>(totalRead);
-    // zero bytes read is treated as a transient failure worth retrying
+    // A truncated response (fewer bytes than the server promised) is NOT a
+    // success - it previously was, and decoding a cut-off protobuf buffer
+    // silently yielded an unpredictable, incomplete subset of entities
+    // rather than a clean failure. Only trust totalRead on its own when the
+    // server didn't give us a length to check against (e.g. chunked).
+    bool complete = contentLength <= 0 || totalRead >= static_cast<size_t>(contentLength);
+    if (totalRead > 0 && complete) return static_cast<int>(totalRead);
+    // else: zero bytes, or a truncated read - both treated as transient and retried
   }
   return -1;
 }

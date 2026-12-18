@@ -30,6 +30,13 @@ void appendUniqueFeedUrl(const char* url, const char* urls[], int* count) {
   if (*count < kMaxFeedsPerRequest) urls[(*count)++] = url;
 }
 
+const char* feedNameForUrl(const char* url) {
+  for (int i = 0; i < net::FEED_COUNT; i++) {
+    if (strcmp(net::FEEDS[i].url, url) == 0) return net::FEEDS[i].name;
+  }
+  return "?";
+}
+
 }  // namespace
 
 ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, int routeCount,
@@ -82,11 +89,14 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
 
   int combinedCount = 0;
   int feedsFailed = 0;
+  char failedFeedNames[128] = "";
 
   for (int f = 0; f < feedUrlCount; f++) {
     int bytesRead = net::fetchFeed(feedUrls[f], feedBuffer, kFeedBufferSize);
     if (bytesRead <= 0) {
       feedsFailed++;
+      strlcat(failedFeedNames, feedNameForUrl(feedUrls[f]), sizeof(failedFeedNames));
+      strlcat(failedFeedNames, " ", sizeof(failedFeedNames));
       continue;
     }
 
@@ -95,6 +105,8 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
                                               stopIdPtrs, stopIdCount, decoded, kMaxDecodedPerFeed, &feedTimestamp);
     if (n < 0) {
       feedsFailed++;
+      strlcat(failedFeedNames, feedNameForUrl(feedUrls[f]), sizeof(failedFeedNames));
+      strlcat(failedFeedNames, " ", sizeof(failedFeedNames));
       continue;
     }
 
@@ -135,6 +147,15 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
                                              time(nullptr), result.arrivals, boundedLimit);
   heap_caps_free(combined);
   result.ok = true;
+  // Non-fatal: some feeds failed but at least one succeeded, so this is
+  // still "live" data - just potentially missing routes served by the
+  // failed feed(s). Previously invisible (the response just silently had
+  // fewer routes than configured, with no indication anything went wrong).
+  if (feedsFailed > 0) {
+    snprintf(result.errorMessage, sizeof(result.errorMessage),
+             "%d/%d feeds failed (%s)- some routes may be missing this cycle",
+             feedsFailed, feedUrlCount, failedFeedNames);
+  }
   return result;
 }
 

@@ -210,7 +210,11 @@ void handleGetArrivals(AsyncWebServerRequest* request) {
       a["minutes"] = result.arrivals[i].minutes;
       a["arrival_epoch"] = result.arrivals[i].arrival_epoch;
     }
-    doc["error"] = nullptr;
+    // Non-null when some (not all) feeds failed this cycle - source is still
+    // "live" (we got real data for the routes whose feed succeeded), but
+    // surfacing this means a partial failure is visible instead of just
+    // silently missing routes with no explanation.
+    doc["error"] = result.errorMessage[0] ? result.errorMessage : nullptr;
   }
   doc["generated_at"] = time(nullptr);
 
