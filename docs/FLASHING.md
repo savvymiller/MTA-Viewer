@@ -56,10 +56,6 @@ Do this after **any** change to files under `data/`, including after re-running
 pio device monitor --port /dev/cu.usbmodemXXXX --baud 115200
 ```
 
-The first boot log includes the generated admin password (see
-`src/net/device_auth.cpp`) - required for the config website's Save/Restart actions. Write
-it down; there is no other way to retrieve it short of re-flashing.
-
 ## First-Time Wi-Fi Setup
 
 On first boot (no saved Wi-Fi credentials), the device starts an open access point named
@@ -75,6 +71,6 @@ pio run -e esp32-s3 -t upload    # firmware only
 pio run -e esp32-s3 -t uploadfs  # web assets only, if data/ changed
 ```
 
-Wi-Fi credentials, the device config (stations/display settings), and the admin password
-all persist across firmware re-flashes (they live in NVS, a separate flash region from the
-app partitions) - only `pio run -t erase` or a changed partition table would wipe them.
+Wi-Fi credentials and the device config (stations/display settings) persist across firmware
+re-flashes (they live in NVS, a separate flash region from the app partitions) - only
+`pio run -t erase` or a changed partition table would wipe them.

@@ -217,14 +217,21 @@ requests must not interrupt display rendering" - a stalled HTTPS request (the MT
 a slow Wi-Fi network) blocks only the network task, never the frame that's already being
 pushed to the panel via DMA.
 
-## Phase 6: local auth is a device-specific generated password, not a hardcoded one
+## Removed after real hardware testing: local auth on config-changing endpoints
 
-`net::device_auth` generates an admin password derived from the chip's MAC address on
-first boot (logged once via Serial, since there's no on-device display input method to
-change or discover it otherwise) rather than shipping a fixed default - avoids the
-extremely common IoT-device failure mode of a shared hardcoded password across every unit.
-Required by `POST /api/config` and `POST /api/restart` via HTTP Basic Auth
-(`AsyncWebServerRequest::authenticate`).
+Phase 6 originally added `net::device_auth` - a per-device admin password (derived from the
+chip's MAC, logged once via `Serial` at boot) gating `POST /api/config` and
+`POST /api/restart` via HTTP Basic Auth, to avoid the common IoT failure mode of a shared
+hardcoded password. In practice, on first real hardware bring-up this traded one problem for
+a worse one: this board uses the ESP32-S3's native USB-CDC peripheral (no separate
+UART-bridge chip), and a hardware reset disconnects/re-enumerates that same USB connection -
+so any terminal watching for the one-time boot-log password line reliably lost the
+connection at the exact moment it would print, with no reliable way to recover it short of
+re-flashing. For a device that never leaves the owner's own LAN and has no internet
+exposure, that's a worse tradeoff than just not having local auth at all. Removed entirely
+rather than patched (e.g. by printing the password repeatedly) - the simplest fix was no
+auth, not a more elaborate way to surface it. `POST /api/config` and `POST /api/restart` are
+unauthenticated; nothing on this device is reachable from outside the local network.
 
 ## Phase 7: what "done" means without hardware
 

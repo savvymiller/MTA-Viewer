@@ -55,17 +55,31 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
     return result;
   }
 
+  // All of this function's genuinely large buffers are heap_caps_malloc'd
+  // from PSRAM rather than declared as local (stack) arrays. This isn't just
+  // style: `combined` alone is 256 * sizeof(RawEvent) = 24,576 bytes, and
+  // `decoded` adds another ~2.5KB on top, inside a loop frame - confirmed on
+  // physical hardware to overflow the network task's stack (a "Stack canary
+  // watchpoint triggered (network)" panic, then a worse "Double exception"
+  // once the stack was already corrupted) regardless of how large that
+  // task's stack was made, because these two arrays alone exceeded it. See
+  // docs/ARCHITECTURE.md.
   uint8_t* feedBuffer = static_cast<uint8_t*>(heap_caps_malloc(kFeedBufferSize, MALLOC_CAP_SPIRAM));
   size_t decodeScratchSize = gtfs::decodedFeedMessageSize();
   void* decodeScratch = heap_caps_malloc(decodeScratchSize, MALLOC_CAP_SPIRAM);
-  if (!feedBuffer || !decodeScratch) {
+  auto* combined = static_cast<gtfs::RawEvent*>(
+      heap_caps_malloc(sizeof(gtfs::RawEvent) * kMaxCombinedEvents, MALLOC_CAP_SPIRAM));
+  auto* decoded = static_cast<gtfs::DecodedStopEvent*>(
+      heap_caps_malloc(sizeof(gtfs::DecodedStopEvent) * kMaxDecodedPerFeed, MALLOC_CAP_SPIRAM));
+  if (!feedBuffer || !decodeScratch || !combined || !decoded) {
     snprintf(result.errorMessage, sizeof(result.errorMessage), "out of PSRAM for feed decode buffers");
     if (feedBuffer) heap_caps_free(feedBuffer);
     if (decodeScratch) heap_caps_free(decodeScratch);
+    if (combined) heap_caps_free(combined);
+    if (decoded) heap_caps_free(decoded);
     return result;
   }
 
-  gtfs::RawEvent combined[kMaxCombinedEvents];
   int combinedCount = 0;
   int feedsFailed = 0;
 
@@ -76,7 +90,6 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
       continue;
     }
 
-    gtfs::DecodedStopEvent decoded[kMaxDecodedPerFeed];
     long feedTimestamp = 0;
     int n = gtfs::decodeFeedAndExtractEvents(feedBuffer, bytesRead, decodeScratch, decodeScratchSize,
                                               stopIdPtrs, stopIdCount, decoded, kMaxDecodedPerFeed, &feedTimestamp);
@@ -108,8 +121,10 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
 
   heap_caps_free(feedBuffer);
   heap_caps_free(decodeScratch);
+  heap_caps_free(decoded);
 
   if (combinedCount == 0 && feedsFailed == feedUrlCount) {
+    heap_caps_free(combined);
     snprintf(result.errorMessage, sizeof(result.errorMessage), "all %d feed(s) failed to fetch/decode", feedUrlCount);
     return result;
   }
@@ -118,6 +133,7 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
   int boundedLimit = limit > 3 ? 3 : limit;
   result.arrivalCount = gtfs::buildArrivals(combined, combinedCount, routes, routeCount, directionFilter,
                                              time(nullptr), result.arrivals, boundedLimit);
+  heap_caps_free(combined);
   result.ok = true;
   return result;
 }

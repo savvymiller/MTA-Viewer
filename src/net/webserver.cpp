@@ -8,10 +8,10 @@
 
 #include <time.h>
 
+#include "config/psram_json_allocator.h"
 #include "config/settings.h"
 #include "config/station_db.h"
 #include "gtfs/arrivals_service.h"
-#include "net/device_auth.h"
 #include "net/wifi_manager.h"
 
 namespace net {
@@ -21,12 +21,6 @@ namespace {
 AsyncWebServer g_server(80);
 bool g_restartRequested = false;
 long g_lastMtaUpdateEpoch = 0;  // 0 = never
-
-bool requireAuth(AsyncWebServerRequest* request) {
-  if (request->authenticate(DEVICE_AUTH_USER, devicePassword())) return true;
-  request->requestAuthentication();
-  return false;
-}
 
 String getParam(AsyncWebServerRequest* request, const char* name, const String& fallback) {
   if (!request->hasParam(name)) return fallback;
@@ -114,26 +108,21 @@ void handleGetConfig(AsyncWebServerRequest* request) {
 }
 
 void handleGetStations(AsyncWebServerRequest* request) {
-  // data/stations.json is already parsed and resident (station_db::begin());
-  // re-serve it directly from LittleFS rather than re-serializing from
-  // memory, with an optional case-insensitive `q` substring filter applied
-  // via a streaming re-encode (keeps this endpoint's own memory bounded
-  // rather than building a second full copy of the ~90KB document).
+  // Reads from station_db's already-parsed, PSRAM-resident document rather
+  // than re-opening and re-parsing data/stations.json per request. The
+  // original version here did both (re-parse the ~90KB file into a fresh
+  // regular-heap JsonDocument AND build a full second copy for the filtered
+  // response) and reliably crashed/rebooted the board on physical hardware -
+  // internal SRAM is scarce once Wi-Fi is running. Still builds one filtered
+  // output copy (unavoidable - the response only contains matching stations),
+  // but that copy is PSRAM-backed too. See docs/ARCHITECTURE.md.
   String q = getParam(request, "q", "");
   q.toLowerCase();
 
-  File f = LittleFS.open("/stations.json", "r");
-  if (!f) {
-    request->send(500, "application/json", R"({"error":"stations.json missing"})");
-    return;
-  }
-  JsonDocument doc;
-  deserializeJson(doc, f);
-  f.close();
-
-  JsonDocument out;
+  JsonDocument out(config::PsramJsonAllocator::instance());
   JsonArray outArr = out["stations"].to<JsonArray>();
-  for (JsonObject station : doc["stations"].as<JsonArray>()) {
+  JsonArray allStations = stations::rawDocument()["stations"];
+  for (JsonObject station : allStations) {
     if (q.isEmpty()) {
       outArr.add(station);
       continue;
@@ -256,14 +245,12 @@ void registerApiRoutes() {
   g_server.on("/api/status", HTTP_GET, handleGetStatus);
 
   g_server.on("/api/restart", HTTP_POST, [](AsyncWebServerRequest* request) {
-    if (!requireAuth(request)) return;
     request->send(202, "application/json", R"({"restarting":true})");
     g_restartRequested = true;
   });
 
   auto* configHandler = new AsyncCallbackJsonWebHandler(
       "/api/config", [](AsyncWebServerRequest* request, JsonVariant& json) {
-        if (!requireAuth(request)) return;
         config::Config candidate = jsonToConfig(json.as<JsonObjectConst>(), config::currentConfig());
 
         char errors[config::ERROR_BUFFER_SIZE];

@@ -12,7 +12,6 @@ board and panel arrive; each section assumes the previous one passed.
 - [ ] Boot log reports PSRAM detected (`ESP.getPsramSize()` > 0 - add a one-line log if not
       already present by this point) - confirms the ESP32-S3-N32R16 octal PSRAM wiring and
       `memory_type: qio_opi` board config are correct.
-- [ ] Boot log reports the generated admin password (see `docs/FLASHING.md`).
 - [ ] No boot loop / repeated resets (would indicate a brownout from insufficient power
       supply current, or a DMA allocation failure in `Hub75Driver::begin()`).
 

@@ -23,7 +23,6 @@
 #include "display/hub75_driver.h"
 #include "display/renderer.h"
 #include "gtfs/arrivals_service.h"
-#include "net/device_auth.h"
 #include "net/webserver.h"
 #include "net/wifi_manager.h"
 
@@ -129,6 +128,19 @@ DisplayState buildDisplayState() {
     return state;
   }
 
+  if (cfg.station_count == 0) {
+    // Distinct from "LOADING ARRIVALS": with zero stations configured,
+    // networkTask() never calls fetchArrivals() at all, so g_haveArrivals
+    // would never become true - "LOADING" implies something is in progress
+    // and about to resolve, which is actively misleading here. Found on
+    // real hardware: the panel showed "LOADING ARRIVALS" indefinitely on a
+    // freshly-flashed device before any station had been configured.
+    strcpy(state.status_icon, "!");
+    strcpy(state.status_message, "NO STATION");
+    strcpy(state.status_submessage, "CONFIGURED");
+    return state;
+  }
+
   xSemaphoreTake(g_stateMutex, portMAX_DELAY);
   bool haveArrivals = g_haveArrivals;
   gtfs_service::ArrivalsResult arrivals = g_latestArrivals;
@@ -176,7 +188,6 @@ void setup() {
     Serial.println("FATAL: station database failed to load - arrivals/config validation will not work");
   }
   config::beginSettings();
-  net::beginDeviceAuth();
 
   if (!g_driver.begin()) {
     Serial.println("FATAL: HUB75 panel init failed (DMA allocation?)");
@@ -187,7 +198,13 @@ void setup() {
   net::begin();  // Wi-Fi: STA with saved creds, or AP setup mode
   net::beginWebServer();
 
-  xTaskCreatePinnedToCore(networkTask, "network", 8192, nullptr, 1, nullptr, /*core=*/0);
+  // 8192 bytes was not enough - confirmed via a real "Stack canary watchpoint
+  // triggered (network)" panic on physical hardware: this task's call chain
+  // (WiFiClientSecure/TLS handshake -> HTTPClient -> ArduinoJson -> nanopb
+  // decode, all nested) uses more stack than that, and mbedTLS's handshake
+  // alone is known to be stack-hungry. 24576 leaves real headroom rather
+  // than just inching past the observed failure.
+  xTaskCreatePinnedToCore(networkTask, "network", 24576, nullptr, 1, nullptr, /*core=*/0);
 }
 
 void loop() {

@@ -5,13 +5,18 @@
 
 #include <string.h>
 
+#include "config/psram_json_allocator.h"
+
 namespace stations {
 
 namespace {
 
 // ~90KB of JSON; ArduinoJson v7's JsonDocument grows as needed and frees
 // unused capacity after parsing, so no need to pre-size this precisely.
-JsonDocument g_doc;
+// Backed by PSRAM (config::PsramJsonAllocator), not internal SRAM - see
+// include/config/psram_json_allocator.h for why that matters on real
+// hardware (it doesn't on [env:native], which has no such constraint).
+JsonDocument g_doc(config::PsramJsonAllocator::instance());
 bool g_loaded = false;
 
 JsonObject findStation(const char* complexId) {
@@ -53,6 +58,8 @@ bool begin() {
   g_loaded = true;
   return true;
 }
+
+JsonDocument& rawDocument() { return g_doc; }
 
 bool lookupRoutes(const char* complexId, char outRoutes[][8], int maxRoutes, int* outRouteCount) {
   JsonObject station = findStation(complexId);

@@ -4,6 +4,7 @@
 // never compiled into [env:native].
 #pragma once
 
+#include <ArduinoJson.h>
 #include <stddef.h>
 
 #include "config/settings_validation.h"
@@ -23,6 +24,15 @@ bool lookupRoutes(const char* complexId, char outRoutes[][8], int maxRoutes, int
 
 // Station display name, or nullptr if complexId is unknown.
 const char* lookupStationName(const char* complexId);
+
+// The full parsed stations document (loaded once by begin(), resident in
+// PSRAM for the rest of the firmware's uptime). GET /api/stations reads
+// from this directly instead of re-opening and re-parsing data/stations.json
+// per request - re-parsing the ~90KB file on every request (plus building a
+// second full copy for the filtered response) is what caused a real
+// out-of-memory crash-and-reboot on physical hardware, see
+// docs/ARCHITECTURE.md.
+JsonDocument& rawDocument();
 
 // Station name for a single GTFS parent stop ID (used to resolve arrival
 // destinations - a trip's terminal stop_id isn't necessarily the same
