@@ -515,7 +515,16 @@ function wireControls() {
 async function main() {
   populateHourSelects();
   await loadLayouts();
+  // loadAllStations() (fetches the full station list, used to resolve names
+  // and route chips) and loadConfig() (fetches saved config and renders the
+  // configured-stations list immediately) run concurrently for speed, but
+  // that's a race: if loadConfig's response lands first, that first render
+  // happens before allStationsById is populated, falling back to raw
+  // complex_id text with no route chips until something re-renders the list
+  // later (e.g. clicking Save). Re-rendering once both are guaranteed done
+  // fixes the initial display without giving up the parallel fetch.
   await Promise.all([loadAllStations(), loadConfig()]);
+  renderConfiguredStationsList();
   wireControls();
   requestAnimationFrame(tick);
 }
