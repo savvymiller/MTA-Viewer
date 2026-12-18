@@ -1,11 +1,24 @@
 # Nanopb field-size bounds for gtfs-realtime.proto, tuned against real
-# recorded feeds in tests/fixtures/gtfs/*.pb (the largest, "numbered", had
-# ~139 entities). These are generous but intentionally NOT unbounded - a
-# fixed-size struct keeps decode memory bounded and predictable, allocated
-# from PSRAM (see src/gtfs/gtfs_parser.cpp) rather than stack/static SRAM.
+# recorded feeds in tests/fixtures/gtfs/*.pb. These are generous but
+# intentionally NOT unbounded - a fixed-size struct keeps decode memory
+# bounded and predictable, allocated from PSRAM (see src/gtfs/gtfs_parser.cpp)
+# rather than stack/static SRAM.
 # Re-tune (scripts/record_fixture.py + inspect) if a feed ever exceeds these.
-
-transit_realtime.FeedMessage.entity            max_count:200
+#
+# 2026-12: max_count:200 (tuned when the largest recorded fixture, "numbered",
+# had ~139 entities) turned out to be far too low for real steady-state
+# traffic, not just a rare spike - re-measuring live feeds found entities
+# consistently well above 200 on the busier lines (ace ~292, bdfm ~348,
+# nqrw ~234, numbered ~541), causing nanopb to fail the ENTIRE feed decode
+# (not a partial/truncated result) wherever the live count exceeded 200. That
+# surfaced as those routes' arrivals being completely absent - e.g. only L
+# populating at a station also serving A/C/E, because the "l" feed (~53
+# entities) decoded fine while "ace" silently failed outright. Raised to 700
+# for real headroom above the current observed max (~541); FeedEntity is
+# ~10.7KB each (dominated by its embedded TripUpdate.stop_time_update[64]
+# array) so this costs ~7.3MB of PSRAM - comfortably inside the 16MB budget
+# for this single transient per-feed-decode allocation.
+transit_realtime.FeedMessage.entity            max_count:700
 
 transit_realtime.FeedHeader.gtfs_realtime_version max_size:8
 transit_realtime.FeedHeader.feed_version       max_size:8
