@@ -29,6 +29,12 @@ struct Config {
   StationConfigEntry stations[MAX_STATIONS];
   int station_count = 0;
   char display_mode[16] = "arrival_board";
+  // What an arrival's destination text shows: "terminal" (actual terminal
+  // station name, e.g. "Van Cortlandt Park-242 St") or "direction" (the
+  // train's direction + terminal borough, e.g. "UPTOWN The Bronx") - some
+  // users find the terminal name less useful than just knowing which way the
+  // train is headed.
+  char destination_style[16] = "terminal";
   int num_arrivals = 3;
   int brightness = 80;
   char text_color[8] = "#FFFFFF";

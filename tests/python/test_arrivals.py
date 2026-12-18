@@ -72,3 +72,40 @@ def test_unknown_destination_falls_back_gracefully():
 
 def test_destination_name_handles_missing_stop_id():
     assert _destination_name(None, STOP_NAMES) == "Unknown"
+
+
+STOP_BOROUGHS = {"201": "Bx", "142": "M"}
+
+
+def test_destination_style_direction_resolves_to_short_direction_and_borough():
+    arrivals = build_arrivals(
+        [_ev(destination_stop_id="201N", direction="N")], STOP_NAMES, now_epoch=1000,
+        stop_boroughs=STOP_BOROUGHS, destination_style="direction",
+    )
+    assert arrivals[0]["destination"] == "UP BX"
+
+
+def test_destination_style_direction_blanks_direction_label_to_avoid_double_prefix():
+    # The direction word is already baked into "destination" above - a
+    # non-blank direction_label would make display layers that combine the
+    # two fields (renderArrivalLine, render_core.js) show it twice.
+    arrivals = build_arrivals(
+        [_ev(destination_stop_id="201N", direction="N")], STOP_NAMES, now_epoch=1000,
+        stop_boroughs=STOP_BOROUGHS, destination_style="direction",
+    )
+    assert arrivals[0]["direction_label"] == ""
+
+
+def test_destination_style_direction_unknown_borough_falls_back_gracefully():
+    arrivals = build_arrivals(
+        [_ev(destination_stop_id="999N", direction="N")], STOP_NAMES, now_epoch=1000,
+        stop_boroughs=STOP_BOROUGHS, destination_style="direction",
+    )
+    assert arrivals[0]["destination"] == "UP ???"
+
+
+def test_destination_style_terminal_is_default_and_unaffected_by_boroughs():
+    arrivals = build_arrivals(
+        [_ev(destination_stop_id="201N")], STOP_NAMES, now_epoch=1000, stop_boroughs=STOP_BOROUGHS,
+    )
+    assert arrivals[0]["destination"] == "Van Cortlandt Park-242 St"

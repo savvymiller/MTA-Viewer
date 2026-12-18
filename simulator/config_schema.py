@@ -12,12 +12,14 @@ import re
 from pathlib import Path
 
 VALID_DISPLAY_MODES = {"arrival_board", "single_train", "clock"}
+VALID_DESTINATION_STYLES = {"terminal", "direction"}
 VALID_DIRECTIONS = {"both", "N", "S"}
 HEX_COLOR_RE = re.compile(r"^#[0-9A-Fa-f]{6}$")
 
 DEFAULT_CONFIG = {
     "stations": [],
     "display_mode": "arrival_board",
+    "destination_style": "terminal",
     "num_arrivals": 3,
     "brightness": 80,
     "text_color": "#FFFFFF",
@@ -79,6 +81,9 @@ def validate_config(candidate: dict, stations_by_id: dict) -> tuple[dict, list[s
 
     if candidate.get("display_mode") not in VALID_DISPLAY_MODES:
         errors.append(f"display_mode must be one of {sorted(VALID_DISPLAY_MODES)}")
+
+    if candidate.get("destination_style") not in VALID_DESTINATION_STYLES:
+        errors.append(f"destination_style must be one of {sorted(VALID_DESTINATION_STYLES)}")
 
     num_arrivals = candidate.get("num_arrivals")
     if not isinstance(num_arrivals, int) or not (1 <= num_arrivals <= 3):

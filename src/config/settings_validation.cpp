@@ -84,6 +84,10 @@ bool isValidDisplayMode(const char* mode) {
   return strcmp(mode, "arrival_board") == 0 || strcmp(mode, "single_train") == 0 || strcmp(mode, "clock") == 0;
 }
 
+bool isValidDestinationStyle(const char* style) {
+  return strcmp(style, "terminal") == 0 || strcmp(style, "direction") == 0;
+}
+
 }  // namespace
 
 bool validateConfig(const Config& c, StationLookupFn lookupStation, char* errorsOut, size_t errorsOutSize) {
@@ -94,6 +98,7 @@ bool validateConfig(const Config& c, StationLookupFn lookupStation, char* errors
   }
 
   if (!isValidDisplayMode(c.display_mode)) errors.add("display_mode must be arrival_board, single_train, or clock");
+  if (!isValidDestinationStyle(c.destination_style)) errors.add("destination_style must be terminal or direction");
   if (c.num_arrivals < 1 || c.num_arrivals > 3) errors.add("num_arrivals must be between 1 and 3");
   if (c.brightness < 0 || c.brightness > 100) errors.add("brightness must be between 0 and 100");
   if (!isHexColor(c.text_color)) errors.add("text_color must be a '#RRGGBB' hex string");

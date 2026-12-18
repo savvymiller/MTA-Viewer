@@ -41,6 +41,12 @@ JsonDocument& rawDocument();
 // simulator/arrivals.py's _destination_name() fallback.
 const char* lookupStopName(const char* parentStopId);
 
+// Borough code ("M"/"Bx"/"Bk"/"Q"/"SI") of the station containing the given
+// GTFS parent stop ID, or "" if the stop ID isn't in the DB / has no
+// recorded borough. Used to resolve the "direction" destination_style
+// (config::Config::destination_style) - see src/gtfs/arrivals_service.cpp.
+const char* lookupStopBorough(const char* parentStopId);
+
 // For the given complex + selected routes + direction, writes the matching
 // direction-specific stop IDs (e.g. "127N") to query the live feed for, one
 // per underlying GTFS parent stop that serves at least one selected route.

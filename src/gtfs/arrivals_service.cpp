@@ -5,6 +5,7 @@
 
 #include <string.h>
 
+#include "config/settings.h"
 #include "config/station_db.h"
 #include "gtfs/gtfs_parser.h"
 #include "net/gtfs_feeds.h"
@@ -35,6 +36,30 @@ const char* feedNameForUrl(const char* url) {
     if (strcmp(net::FEEDS[i].url, url) == 0) return net::FEEDS[i].name;
   }
   return "?";
+}
+
+// Short direction word + borough abbreviation for the "direction"
+// destination_style (config::Config::destination_style) - e.g. "UP MAN".
+// Kept to <= 6 characters combined (direction + space + borough) on purpose:
+// renderArrivalRow's destMaxWidth bottoms out at 35px (worst case, when the
+// countdown column shows "DUE"/"99+"), and at this font's 6px/char advance,
+// 6 chars = 35px exactly - any longer and this would scroll, defeating the
+// point of a short-form destination style.
+const char* directionShortWord(char direction) {
+  switch (direction) {
+    case 'N': return "UP";
+    case 'S': return "DN";
+    default: return "";
+  }
+}
+
+const char* boroughShortName(const char* code) {
+  if (strcmp(code, "M") == 0) return "MAN";
+  if (strcmp(code, "Bx") == 0) return "BX";
+  if (strcmp(code, "Bk") == 0) return "BKN";
+  if (strcmp(code, "Q") == 0) return "QNS";
+  if (strcmp(code, "SI") == 0) return "SI";
+  return "???";
 }
 
 }  // namespace
@@ -126,7 +151,23 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
       if (plen > 0 && (parentId[plen - 1] == 'N' || parentId[plen - 1] == 'S')) {
         parentId[plen - 1] = '\0';
       }
-      strncpy(out.destination, stations::lookupStopName(parentId), sizeof(out.destination) - 1);
+      if (strcmp(config::currentConfig().destination_style, "direction") == 0) {
+        // Direction is baked directly into the destination text here (rather
+        // than left for the renderer to combine with direction_label, as the
+        // "terminal" style relies on) because this short form needs to stay
+        // under the no-scroll character budget as ONE string - see
+        // src/main.cpp and src/net/webserver.cpp, which blank direction_label
+        // for this style so it isn't prefixed a second time.
+        const char* borough = boroughShortName(stations::lookupStopBorough(parentId));
+        const char* dirWord = directionShortWord(decoded[i].direction);
+        if (dirWord[0]) {
+          snprintf(out.destination, sizeof(out.destination), "%s %s", dirWord, borough);
+        } else {
+          strncpy(out.destination, borough, sizeof(out.destination) - 1);
+        }
+      } else {
+        strncpy(out.destination, stations::lookupStopName(parentId), sizeof(out.destination) - 1);
+      }
       combinedCount++;
     }
   }

@@ -22,7 +22,7 @@ from urllib.parse import parse_qs, urlparse
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from arrivals import build_arrivals, load_stop_names  # noqa: E402
+from arrivals import build_arrivals, load_stop_boroughs, load_stop_names  # noqa: E402
 from config_schema import load_config, merge_with_defaults, save_config, validate_config  # noqa: E402
 from gtfs_client import FeedFetchError, decode_feed, extract_stop_events, fetch_feed_bytes  # noqa: E402
 from gtfs_feeds import feed_for_route  # noqa: E402
@@ -36,6 +36,7 @@ SERVER_START_EPOCH = time.time()
 
 _stations_cache = None
 _stop_names_cache = None
+_stop_boroughs_cache = None
 _last_mta_update_epoch: float | None = None
 
 
@@ -54,6 +55,13 @@ def _stop_names():
     return _stop_names_cache
 
 
+def _stop_boroughs():
+    global _stop_boroughs_cache
+    if _stop_boroughs_cache is None:
+        _stop_boroughs_cache = load_stop_boroughs(STATIONS_PATH)
+    return _stop_boroughs_cache
+
+
 def _target_stop_ids(station: dict, routes: set[str], direction: str) -> set[str]:
     ids = set()
     for stop in station["stops"]:
@@ -66,7 +74,7 @@ def _target_stop_ids(station: dict, routes: set[str], direction: str) -> set[str
     return ids
 
 
-def _fetch_arrivals(station: dict, routes: set[str], direction: str, limit: int) -> dict:
+def _fetch_arrivals(station: dict, routes: set[str], direction: str, limit: int, destination_style: str = "terminal") -> dict:
     global _last_mta_update_epoch
 
     feeds_needed = sorted({feed_for_route(r) for r in routes if feed_for_route(r)})
@@ -93,7 +101,8 @@ def _fetch_arrivals(station: dict, routes: set[str], direction: str, limit: int)
 
     _last_mta_update_epoch = time.time()
     direction_filter = None if direction == "both" else direction
-    arrivals = build_arrivals(events, _stop_names(), route_filter=routes, direction_filter=direction_filter)
+    arrivals = build_arrivals(events, _stop_names(), route_filter=routes, direction_filter=direction_filter,
+                               stop_boroughs=_stop_boroughs(), destination_style=destination_style)
     return {
         "source": "live",
         "station": {"complex_id": station["complex_id"], "name": station["name"]},
@@ -207,7 +216,7 @@ class Handler(BaseHTTPRequestHandler):
         if not station:
             return self._send_json(404, {"error": f"unknown station {station_id!r}"})
 
-        result = _fetch_arrivals(station, routes, direction, limit)
+        result = _fetch_arrivals(station, routes, direction, limit, config["destination_style"])
         self._send_json(200, result)
 
     def do_POST(self):

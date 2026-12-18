@@ -9,12 +9,18 @@
 // examples rely on these exact defaults. See docs/WIRING.md.
 #pragma once
 
+// G1/B1 and G2/B2 are swapped from the manufacturer source's literal
+// R1,G1,B1,R2,G2,B2 order - confirmed on physical hardware: red rendered
+// correctly, but green/blue were swapped across the whole panel (both scan
+// halves), which only a crossed G/B line pair explains. No software
+// color-order field exists in this library version (checked
+// HUB75_I2S_CFG's members), so the fix is here rather than in the driver.
 #define PIN_HUB75_R1 4
-#define PIN_HUB75_G1 5
-#define PIN_HUB75_B1 6
+#define PIN_HUB75_G1 6
+#define PIN_HUB75_B1 5
 #define PIN_HUB75_R2 7
-#define PIN_HUB75_G2 15
-#define PIN_HUB75_B2 16
+#define PIN_HUB75_G2 16
+#define PIN_HUB75_B2 15
 #define PIN_HUB75_A 18
 #define PIN_HUB75_B 8
 #define PIN_HUB75_C 3

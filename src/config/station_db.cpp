@@ -96,6 +96,21 @@ const char* lookupStopName(const char* parentStopId) {
   return "Unknown";
 }
 
+const char* lookupStopBorough(const char* parentStopId) {
+  if (!g_loaded) return "";
+  JsonArray allStations = g_doc["stations"];
+  for (JsonObject station : allStations) {
+    JsonArray stops = station["stops"];
+    for (JsonObject stop : stops) {
+      if (strcmp(stop["parent_stop_id"], parentStopId) == 0) {
+        const char* borough = station["borough"].as<const char*>();
+        return borough ? borough : "";
+      }
+    }
+  }
+  return "";
+}
+
 int targetStopIds(const char* complexId, const char* const* routes, int routeCount,
                    char direction, char outStopIds[][gtfs::STOP_ID_LEN], int maxStopIds) {
   JsonObject station = findStation(complexId);

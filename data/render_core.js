@@ -206,18 +206,28 @@ function renderStationHeader(fb, row, state) {
   drawScrollingText(fb, 0, row.y, MATRIX_WIDTH, name, primaryColor(state), 1, state.scroll_offset ?? 0);
 }
 
-function renderArrivalLine(fb, row, state) {
-  drawRowBackground(fb, row.y, row.height);
-  const arrival = state.arrivals?.[row.arrival_index];
-  if (!arrival) return;
-  drawRouteBullet(fb, 0, row.y, arrival.route, 8);
+// Shared by renderArrivalLine (arrival board) and renderNextTrainLine (clock
+// screen's bottom row) - the two must look identical, see docs/ARCHITECTURE.md.
+function renderArrivalRow(fb, y, arrival, state) {
+  drawRouteBullet(fb, 0, y, arrival.route, 8);
   const countdownText = formatCountdown(arrival.minutes);
   const countdownWidth = textWidth(countdownText, 1);
   const destX = 10;
   const destMaxWidth = MATRIX_WIDTH - destX - countdownWidth - 2;
-  const dest = (arrival.direction ? arrival.direction + " " : "") + (arrival.destination ?? "");
-  drawScrollingText(fb, destX, row.y + 1, Math.max(destMaxWidth, 0), dest, primaryColor(state), 1, state.scroll_offset ?? 0);
-  drawText(fb, MATRIX_WIDTH - countdownWidth, row.y + 1, countdownText, COLOR_AMBER, 1);
+  // direction_label ("UPTOWN"/"DOWNTOWN"), not the raw single-letter
+  // direction - matches src/display/renderer.cpp's renderArrivalRow, which
+  // the live API's destination_style="direction" config option (full
+  // direction word + borough, e.g. "UPTOWN The Bronx") depends on.
+  const dest = (arrival.direction_label ? arrival.direction_label + " " : "") + (arrival.destination ?? "");
+  drawScrollingText(fb, destX, y + 1, Math.max(destMaxWidth, 0), dest, primaryColor(state), 1, state.scroll_offset ?? 0);
+  drawText(fb, MATRIX_WIDTH - countdownWidth, y + 1, countdownText, COLOR_AMBER, 1);
+}
+
+function renderArrivalLine(fb, row, state) {
+  drawRowBackground(fb, row.y, row.height);
+  const arrival = state.arrivals?.[row.arrival_index];
+  if (!arrival) return;
+  renderArrivalRow(fb, row.y, arrival, state);
 }
 
 function renderSingleTrainHeader(fb, row, state) {
@@ -270,12 +280,7 @@ function renderNextTrainLine(fb, row, state) {
     drawText(fb, 0, row.y, "NO UPCOMING TRAINS", COLOR_GREY, 1);
     return;
   }
-  drawRouteBullet(fb, 0, row.y, arrival.route, 8);
-  const countdownText = formatCountdown(arrival.minutes) + " MIN";
-  const countdownWidth = textWidth(countdownText, 1);
-  drawText(fb, MATRIX_WIDTH - countdownWidth, row.y, countdownText, COLOR_AMBER, 1);
-  const destMaxWidth = MATRIX_WIDTH - 10 - countdownWidth - 2;
-  drawScrollingText(fb, 10, row.y, Math.max(destMaxWidth, 0), arrival.destination ?? "", primaryColor(state), 1, state.scroll_offset ?? 0);
+  renderArrivalRow(fb, row.y, arrival, state);
 }
 
 function renderStatusIconLine(fb, row, state) {
@@ -323,8 +328,17 @@ export function renderFrame(fb, state, layout) {
   return fb;
 }
 
+// Browser-preview only - the physical panel's brightness is controlled
+// entirely by the hardware driver's PWM register (src/display/hub75_driver.cpp),
+// which this has no effect on. A plain linear `fb[i] * brightness01` made the
+// canvas preview go unreadably dark (e.g. can't make out clock digits) at low
+// slider values; floor the dim at MIN_VISIBLE_FACTOR so lowering the slider
+// still visibly dims the preview "for effect" without losing legibility.
+const MIN_VISIBLE_FACTOR = 0.45;
+
 export function applyBrightness(fb, brightness01) {
   const out = new Uint8ClampedArray(fb.length);
-  for (let i = 0; i < fb.length; i++) out[i] = fb[i] * brightness01;
+  const factor = MIN_VISIBLE_FACTOR + (1 - MIN_VISIBLE_FACTOR) * brightness01;
+  for (let i = 0; i < fb.length; i++) out[i] = fb[i] * factor;
   return out;
 }

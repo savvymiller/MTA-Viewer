@@ -98,6 +98,23 @@ TEST_CASE("invalid display_mode rejected (status is not user-selectable)") {
   CHECK_FALSE(ok);
 }
 
+TEST_CASE("invalid destination_style rejected") {
+  Config c = validConfig();
+  strcpy(c.destination_style, "bogus");
+  char errors[ERROR_BUFFER_SIZE];
+  bool ok = validateConfig(c, fakeLookup, errors, sizeof(errors));
+  CHECK_FALSE(ok);
+  CHECK(strstr(errors, "destination_style") != nullptr);
+}
+
+TEST_CASE("destination_style of 'direction' is accepted") {
+  Config c = validConfig();
+  strcpy(c.destination_style, "direction");
+  char errors[ERROR_BUFFER_SIZE];
+  bool ok = validateConfig(c, fakeLookup, errors, sizeof(errors));
+  CHECK(ok);
+}
+
 TEST_CASE("invalid text_color rejected") {
   Config c = validConfig();
   strcpy(c.text_color, "white");

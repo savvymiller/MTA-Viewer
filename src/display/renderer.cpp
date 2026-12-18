@@ -168,12 +168,10 @@ void renderStationHeader(FrameBuffer& fb, const LayoutRow& row, const DisplaySta
   drawScrollingText(fb, 0, row.y, MATRIX_WIDTH, name, primaryColor(state), 1, state.scroll_offset);
 }
 
-void renderArrivalLine(FrameBuffer& fb, const LayoutRow& row, const DisplayState& state) {
-  drawRowBackground(fb, row.y, row.height);
-  if (row.arrival_index >= state.arrival_count) return;
-  const Arrival& a = state.arrivals[row.arrival_index];
-
-  drawRouteBullet(fb, 0, row.y, a.route);
+// Shared by renderArrivalLine (arrival board) and renderNextTrainLine (clock
+// screen's bottom row) - the two must look identical, see docs/ARCHITECTURE.md.
+void renderArrivalRow(FrameBuffer& fb, int y, const Arrival& a, const DisplayState& state) {
+  drawRouteBullet(fb, 0, y, a.route);
   char countdownText[8];
   formatCountdown(a.minutes, countdownText, sizeof(countdownText));
   int countdownWidth = textWidth(countdownText, 1);
@@ -187,8 +185,14 @@ void renderArrivalLine(FrameBuffer& fb, const LayoutRow& row, const DisplayState
   } else {
     snprintf(dest, sizeof(dest), "%s", a.destination);
   }
-  drawScrollingText(fb, destX, row.y + 1, destMaxWidth, dest, primaryColor(state), 1, state.scroll_offset);
-  drawText(fb, MATRIX_WIDTH - countdownWidth, row.y + 1, countdownText, COLOR_AMBER, 1);
+  drawScrollingText(fb, destX, y + 1, destMaxWidth, dest, primaryColor(state), 1, state.scroll_offset);
+  drawText(fb, MATRIX_WIDTH - countdownWidth, y + 1, countdownText, COLOR_AMBER, 1);
+}
+
+void renderArrivalLine(FrameBuffer& fb, const LayoutRow& row, const DisplayState& state) {
+  drawRowBackground(fb, row.y, row.height);
+  if (row.arrival_index >= state.arrival_count) return;
+  renderArrivalRow(fb, row.y, state.arrivals[row.arrival_index], state);
 }
 
 void renderSingleTrainHeader(FrameBuffer& fb, const LayoutRow& row, const DisplayState& state) {
@@ -240,17 +244,7 @@ void renderNextTrainLine(FrameBuffer& fb, const LayoutRow& row, const DisplaySta
     drawText(fb, 0, row.y, "NO UPCOMING TRAINS", COLOR_GREY, 1);
     return;
   }
-  const Arrival& a = state.arrivals[0];
-  drawRouteBullet(fb, 0, row.y, a.route);
-  char countdownText[12];
-  char countdownBase[8];
-  formatCountdown(a.minutes, countdownBase, sizeof(countdownBase));
-  snprintf(countdownText, sizeof(countdownText), "%s MIN", countdownBase);
-  int countdownWidth = textWidth(countdownText, 1);
-  drawText(fb, MATRIX_WIDTH - countdownWidth, row.y, countdownText, COLOR_AMBER, 1);
-  int destMaxWidth = MATRIX_WIDTH - 10 - countdownWidth - 2;
-  if (destMaxWidth < 0) destMaxWidth = 0;
-  drawScrollingText(fb, 10, row.y, destMaxWidth, a.destination, primaryColor(state), 1, state.scroll_offset);
+  renderArrivalRow(fb, row.y, state.arrivals[0], state);
 }
 
 void renderStatusIconLine(FrameBuffer& fb, const LayoutRow& row, const DisplayState& state) {

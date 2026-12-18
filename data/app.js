@@ -6,7 +6,6 @@ import {
   MATRIX_WIDTH,
   MATRIX_HEIGHT,
 } from "./render_core.js";
-import { DEMO_SCENARIOS } from "./simulated_data.js";
 
 const canvas = document.getElementById("matrix-canvas");
 const ctx = canvas.getContext("2d");
@@ -15,6 +14,7 @@ const ctx = canvas.getContext("2d");
 const CLIENT_DEFAULT_CONFIG = {
   stations: [],
   display_mode: "arrival_board",
+  destination_style: "terminal",
   num_arrivals: 3,
   brightness: 80,
   text_color: "#FFFFFF",
@@ -25,8 +25,6 @@ const CLIENT_DEFAULT_CONFIG = {
 };
 
 const ui = {
-  dataSource: "simulated",
-  scenarioIndex: 0,
   scrollOffset: 0,
   activeStationIndex: 0,
   rotationElapsedSec: 0,
@@ -109,6 +107,7 @@ async function saveConfig() {
 function syncControlsFromConfig() {
   const c = ui.config;
   document.getElementById("layout-select").value = c.display_mode;
+  document.getElementById("destination-style-select").value = c.destination_style;
   document.getElementById("brightness-slider").value = c.brightness;
   document.getElementById("brightness-out").textContent = `${c.brightness}%`;
   document.getElementById("scroll-speed-slider").value = c.scroll_speed;
@@ -123,18 +122,7 @@ function syncControlsFromConfig() {
   document.getElementById("night-brightness-input").value = c.night_dimming.dim_brightness;
   document.getElementById("night-brightness-out").textContent = `${c.night_dimming.dim_brightness}%`;
 
-  updateClockOptionVisibility();
   renderConfiguredStationsList();
-}
-
-function updateClockOptionVisibility() {
-  const select = document.getElementById("layout-select");
-  const clockOption = select.querySelector('option[value="clock"]');
-  clockOption.hidden = !ui.config.clock_enabled;
-  if (!ui.config.clock_enabled && ui.config.display_mode === "clock") {
-    ui.config.display_mode = "arrival_board";
-    select.value = "arrival_board";
-  }
 }
 
 function renderConfiguredStationsList() {
@@ -328,42 +316,27 @@ function advanceRotation(dtSec) {
 function buildState() {
   const { time, date } = nycParts();
 
-  if (ui.dataSource === "live") {
-    if (!liveState.ok) {
-      setBadge("error", "SOURCE: UNAVAILABLE");
-      document.getElementById("status-text").textContent = liveState.error
-        ? `Live data unavailable (${liveState.error}).`
-        : "Waiting for live data...";
-      return {
-        mode: "status",
-        status: { severity: "error", icon: "!", message: "LIVE DATA", submessage: "UNAVAILABLE" },
-        clock: { time, date },
-        source: "error",
-      };
-    }
-    setBadge("live", "SOURCE: LIVE");
-    document.getElementById("status-text").textContent = `Live arrivals for ${liveState.station?.name ?? "selected station"}.`;
+  if (!liveState.ok) {
+    setBadge("error", "SOURCE: UNAVAILABLE");
+    document.getElementById("status-text").textContent = liveState.error
+      ? `Live data unavailable (${liveState.error}).`
+      : "Waiting for live data...";
     return {
-      station: liveState.station,
-      arrivals: liveState.arrivals,
+      mode: "status",
+      status: { severity: "error", icon: "!", message: "LIVE DATA", submessage: "UNAVAILABLE" },
       clock: { time, date },
-      scroll_offset: ui.scrollOffset,
-      text_color: ui.config.text_color,
-      source: "live",
+      source: "error",
     };
   }
-
-  setBadge("simulated", "SOURCE: SIMULATED");
-  const scenario = DEMO_SCENARIOS[ui.scenarioIndex % DEMO_SCENARIOS.length];
-  document.getElementById("status-text").textContent = `Rendering simulated demo data for ${scenario.station}.`;
-  document.getElementById("last-update").textContent = "";
+  setBadge("live", "SOURCE: LIVE");
+  document.getElementById("status-text").textContent = `Live arrivals for ${liveState.station?.name ?? "selected station"}.`;
   return {
-    station: { name: scenario.station },
-    arrivals: scenario.arrivals,
+    station: liveState.station,
+    arrivals: liveState.arrivals,
     clock: { time, date },
     scroll_offset: ui.scrollOffset,
     text_color: ui.config.text_color,
-    source: "simulated",
+    source: "live",
   };
 }
 
@@ -403,11 +376,9 @@ function tick(nowMs) {
   lastFrameTime = nowMs;
   ui.scrollOffset += ui.config.scroll_speed * dtSec;
 
-  if (ui.dataSource === "live") {
-    advanceRotation(dtSec);
-    pollLiveData(nowMs);
-  }
-  pollDeviceStatus(nowMs); // device/backend health is independent of the arrival data-source toggle
+  advanceRotation(dtSec);
+  pollLiveData(nowMs);
+  pollDeviceStatus(nowMs);
 
   if (layouts) {
     const state = buildState();
@@ -437,6 +408,9 @@ function wireControls() {
   document.getElementById("layout-select").addEventListener("change", (e) => {
     ui.config.display_mode = e.target.value;
   });
+  document.getElementById("destination-style-select").addEventListener("change", (e) => {
+    ui.config.destination_style = e.target.value;
+  });
 
   const brightnessSlider = document.getElementById("brightness-slider");
   const brightnessOut = document.getElementById("brightness-out");
@@ -462,8 +436,11 @@ function wireControls() {
     ui.config.rotation_interval_sec = Number(e.target.value);
   });
   document.getElementById("clock-enabled-input").addEventListener("change", (e) => {
+    // Only affects whether Clock is included as an extra rotation slot
+    // (firmware: src/main.cpp) - deliberately independent of whether "Clock"
+    // can be manually selected as the stations' own static display_mode,
+    // which should always remain selectable.
     ui.config.clock_enabled = e.target.checked;
-    updateClockOptionVisibility();
   });
 
   document.getElementById("night-dimming-enabled-input").addEventListener("change", (e) => {
@@ -492,21 +469,6 @@ function wireControls() {
     } catch {
       document.getElementById("device-status").textContent = "Could not reach the backend to restart.";
     }
-  });
-
-  document.querySelectorAll('input[name="data-source"]').forEach((radio) => {
-    radio.addEventListener("change", (e) => {
-      if (e.target.checked) {
-        ui.dataSource = e.target.value;
-        lastLiveFetch = 0;
-        document.getElementById("simulated-controls").style.display =
-          ui.dataSource === "simulated" ? "flex" : "none";
-      }
-    });
-  });
-
-  document.getElementById("next-scenario-btn").addEventListener("click", () => {
-    ui.scenarioIndex = (ui.scenarioIndex + 1) % DEMO_SCENARIOS.length;
   });
 
   wireStationSearch();

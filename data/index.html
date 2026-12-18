@@ -9,7 +9,7 @@
 <body>
 <header class="app-header">
   <h1>NYC Subway Arrival Display</h1>
-  <span id="source-badge" class="badge badge-simulated">SOURCE: SIMULATED</span>
+  <span id="source-badge" class="badge badge-live">SOURCE: LIVE</span>
 </header>
 
 <main class="app-main">
@@ -29,7 +29,6 @@
         <option value="arrival_board">Arrival Board</option>
         <option value="single_train">Single Train</option>
         <option value="clock">Clock</option>
-        <option value="status">Status</option>
       </select>
     </label>
 
@@ -43,24 +42,8 @@
       <input type="range" id="scroll-speed-slider" min="0" max="60" value="20" />
     </label>
 
-    <h2>Data Source</h2>
-
-    <label class="control control-inline">
-      <input type="radio" name="data-source" value="simulated" checked />
-      <span>Simulated (offline demo data)</span>
-    </label>
-    <label class="control control-inline">
-      <input type="radio" name="data-source" value="live" />
-      <span>Live (requires local dev server)</span>
-    </label>
-
-    <div class="control" id="simulated-controls">
-      <span>Demo scenario</span>
-      <button id="next-scenario-btn" type="button">Next station &rarr;</button>
-    </div>
-
     <div class="status-line">
-      <span id="status-text">Rendering simulated demo data.</span>
+      <span id="status-text">Waiting for live data...</span>
       <span id="last-update"></span>
     </div>
   </section>
@@ -102,6 +85,14 @@
     <label class="control control-inline">
       <input type="checkbox" id="clock-enabled-input" checked />
       <span>Include Clock mode in rotation</span>
+    </label>
+
+    <label class="control">
+      <span>Train destination text</span>
+      <select id="destination-style-select">
+        <option value="terminal">Terminal station (e.g. "Van Cortlandt Park-242 St")</option>
+        <option value="direction">Direction only (e.g. "UP BX")</option>
+      </select>
     </label>
 
     <h2>Nighttime Dimming</h2>

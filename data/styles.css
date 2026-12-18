@@ -46,7 +46,6 @@ body {
   padding: 0.3rem 0.6rem;
   border-radius: 999px;
 }
-.badge-simulated { background: #2a2d33; color: var(--text-dim); }
 .badge-live { background: rgba(52, 199, 89, 0.15); color: var(--ok); }
 .badge-error { background: rgba(255, 59, 48, 0.15); color: var(--error); }
 

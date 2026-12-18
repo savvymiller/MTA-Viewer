@@ -4,7 +4,7 @@
   "state": {
     "station": { "name": "" },
     "arrivals": [
-      { "route": "1", "destination": "VAN CORTLANDT PARK", "direction": "UPTOWN", "minutes": 2 }
+      { "route": "1", "destination": "VAN CORTLANDT PARK", "direction_label": "UPTOWN", "minutes": 2 }
     ],
     "scroll_offset": 72.26199999994043
   },

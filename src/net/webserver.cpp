@@ -38,6 +38,7 @@ void configToJson(const config::Config& c, JsonObject out) {
     s["direction"] = c.stations[i].direction == 'B' ? "both" : String(dir);
   }
   out["display_mode"] = c.display_mode;
+  out["destination_style"] = c.destination_style;
   out["num_arrivals"] = c.num_arrivals;
   out["brightness"] = c.brightness;
   out["text_color"] = c.text_color;
@@ -83,6 +84,7 @@ config::Config jsonToConfig(JsonObjectConst in, const config::Config& base) {
   }
 
   if (in["display_mode"].is<const char*>()) strncpy(out.display_mode, in["display_mode"], sizeof(out.display_mode) - 1);
+  if (in["destination_style"].is<const char*>()) strncpy(out.destination_style, in["destination_style"], sizeof(out.destination_style) - 1);
   if (in["num_arrivals"].is<int>()) out.num_arrivals = in["num_arrivals"];
   if (in["brightness"].is<int>()) out.brightness = in["brightness"];
   if (in["text_color"].is<const char*>()) strncpy(out.text_color, in["text_color"], sizeof(out.text_color) - 1);
@@ -205,7 +207,12 @@ void handleGetArrivals(AsyncWebServerRequest* request) {
       a["route"] = result.arrivals[i].route;
       char dir[2] = {result.arrivals[i].direction, '\0'};
       a["direction"] = dir;
-      a["direction_label"] = gtfs::directionLabel(result.arrivals[i].direction);
+      // destination_style "direction" bakes the direction word into
+      // destination (see src/gtfs/arrivals_service.cpp); direction_label is
+      // blanked here so consumers that combine the two fields (the firmware
+      // renderer, the website preview) don't show it twice.
+      bool directionBakedIntoDestination = strcmp(config::currentConfig().destination_style, "direction") == 0;
+      a["direction_label"] = directionBakedIntoDestination ? "" : gtfs::directionLabel(result.arrivals[i].direction);
       a["destination"] = result.arrivals[i].destination;
       a["minutes"] = result.arrivals[i].minutes;
       a["arrival_epoch"] = result.arrivals[i].arrival_epoch;

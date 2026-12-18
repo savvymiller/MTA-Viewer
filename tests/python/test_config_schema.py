@@ -62,6 +62,18 @@ def test_invalid_display_mode_rejected():
     assert any("display_mode" in e for e in errors)
 
 
+def test_invalid_destination_style_rejected():
+    cfg = valid_config(destination_style="bogus")
+    _, errors = validate_config(cfg, STATIONS_BY_ID)
+    assert any("destination_style" in e for e in errors)
+
+
+def test_destination_style_direction_accepted():
+    cfg = valid_config(destination_style="direction")
+    _, errors = validate_config(cfg, STATIONS_BY_ID)
+    assert errors == []
+
+
 @pytest.mark.parametrize("bad_value", ["white", "#FFF", "#GGGGGG", 123])
 def test_invalid_text_color_rejected(bad_value):
     cfg = valid_config(text_color=bad_value)

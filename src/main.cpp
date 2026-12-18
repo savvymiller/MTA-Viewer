@@ -15,6 +15,7 @@
 #include <freertos/semphr.h>
 #include <freertos/task.h>
 
+#include <atomic>
 #include <string.h>
 #include <time.h>
 
@@ -62,29 +63,52 @@ const Layout kStatusLayout{kStatusRows, 3};
 
 // --- Shared state between the network task and the render loop ---
 SemaphoreHandle_t g_stateMutex;
-gtfs_service::ArrivalsResult g_latestArrivals;
-char g_latestStationName[64] = "";
-bool g_haveArrivals = false;
-int g_rotationIndex = 0;
+// One slot PER CONFIGURED STATION, not a single shared "latest" value.
+// Originally this was one shared g_latestArrivals/g_latestStationName pair,
+// updated by whichever station networkTask happened to be fetching when it
+// finished - but a single multi-route station fetch (several sequential
+// HTTPS+TLS round trips) can easily take longer than a short
+// rotation_interval_sec, so by the time a fetch completed, rotation could
+// already have moved on to a DIFFERENT slot, and that slot would briefly
+// render a different station's (or the clock's "next train" line's) stale
+// data under its own name - looking like a station got skipped or the
+// numbers were "weird". Each station now only ever shows its own
+// last-known-good data, never another station's.
+gtfs_service::ArrivalsResult g_arrivalsByStation[config::MAX_STATIONS];
+char g_stationNameByStation[config::MAX_STATIONS][64] = {{0}};
+bool g_haveArrivalsByStation[config::MAX_STATIONS] = {false};
+// Written by loop() (the fast ~60fps render loop, which owns rotation
+// timing - see below), read by networkTask() to know which station to
+// fetch next. Ranges over [0, station_count + (clock slot ? 1 : 0)); a
+// value == station_count means "the clock rotation slot", which
+// networkTask() (which only ever fetches real stations) maps back to a
+// station index via modulo.
+std::atomic<int> g_rotationIndex{0};
 
 constexpr uint32_t kNetworkPollIntervalMs = 15000;
 
 void networkTask(void*) {
-  uint32_t lastRotationAdvanceMs = millis();
-
   for (;;) {
     net::poll();
 
     if (net::isConnected()) {
       const config::Config& cfg = config::currentConfig();
       if (cfg.station_count > 0) {
-        uint32_t nowMs = millis();
-        if (nowMs - lastRotationAdvanceMs > static_cast<uint32_t>(cfg.rotation_interval_sec) * 1000) {
-          lastRotationAdvanceMs = nowMs;
-          g_rotationIndex = (g_rotationIndex + 1) % cfg.station_count;
-        }
-
-        const auto& entry = cfg.stations[g_rotationIndex % cfg.station_count];
+        // Rotation timing/advancing is owned by loop() (fast, ~60fps -
+        // precise down to ~16ms, versus this task's own 15s poll cadence,
+        // which previously made any rotation_interval_sec under ~15s have
+        // no effect at all, and longer ones imprecise/rounded up). This
+        // task just fetches data for whichever station loop() currently has
+        // selected. A value of g_rotationIndex == station_count means "the
+        // clock rotation slot" (no station of its own) - modulo maps that
+        // back to a real station so the clock's "next train" line still
+        // shows fresh-ish data from one of the configured stations.
+        // Captured BEFORE the (potentially slow) fetch below, not after -
+        // g_rotationIndex can keep advancing while this fetch is in flight,
+        // but the result we get back is only ever valid for the station we
+        // actually asked about, so that's the slot it must be written to.
+        int fetchStationIdx = g_rotationIndex.load() % cfg.station_count;
+        const auto& entry = cfg.stations[fetchStationIdx];
         const char* routePtrs[config::MAX_ROUTES_PER_STATION];
         for (int i = 0; i < entry.route_count; i++) routePtrs[i] = entry.routes[i];
 
@@ -92,10 +116,10 @@ void networkTask(void*) {
                                                    entry.direction, cfg.num_arrivals);
 
         xSemaphoreTake(g_stateMutex, portMAX_DELAY);
-        g_latestArrivals = result;
+        g_arrivalsByStation[fetchStationIdx] = result;
         const char* name = stations::lookupStationName(entry.complex_id);
-        strncpy(g_latestStationName, name ? name : "", sizeof(g_latestStationName) - 1);
-        g_haveArrivals = true;
+        strncpy(g_stationNameByStation[fetchStationIdx], name ? name : "", sizeof(g_stationNameByStation[fetchStationIdx]) - 1);
+        g_haveArrivalsByStation[fetchStationIdx] = true;
         xSemaphoreGive(g_stateMutex);
       }
     }
@@ -158,11 +182,17 @@ DisplayState buildDisplayState() {
     return state;
   }
 
+  // The station currently on screen - same index networkTask() uses to
+  // decide what to fetch (see its comment on g_rotationIndex). Reading the
+  // per-station slot this resolves to (rather than one shared "latest"
+  // value) is what guarantees a station only ever shows its own data.
+  int displayStationIdx = g_rotationIndex.load() % cfg.station_count;
+
   xSemaphoreTake(g_stateMutex, portMAX_DELAY);
-  bool haveArrivals = g_haveArrivals;
-  gtfs_service::ArrivalsResult arrivals = g_latestArrivals;
+  bool haveArrivals = g_haveArrivalsByStation[displayStationIdx];
+  gtfs_service::ArrivalsResult arrivals = g_arrivalsByStation[displayStationIdx];
   char stationName[64];
-  strncpy(stationName, g_latestStationName, sizeof(stationName));
+  strncpy(stationName, g_stationNameByStation[displayStationIdx], sizeof(stationName));
   xSemaphoreGive(g_stateMutex);
 
   if (!haveArrivals) {
@@ -185,7 +215,12 @@ DisplayState buildDisplayState() {
   for (int i = 0; i < arrivals.arrivalCount; i++) {
     strncpy(state.arrivals[i].route, arrivals.arrivals[i].route, sizeof(state.arrivals[i].route) - 1);
     strncpy(state.arrivals[i].destination, arrivals.arrivals[i].destination, sizeof(state.arrivals[i].destination) - 1);
-    const char* label = gtfs::directionLabel(arrivals.arrivals[i].direction);
+    // destination_style "direction" already bakes the direction word into
+    // destination above (see src/gtfs/arrivals_service.cpp) to stay under
+    // the no-scroll character budget - direction_label stays blank so the
+    // renderer doesn't prefix it a second time.
+    bool directionBakedIntoDestination = strcmp(config::currentConfig().destination_style, "direction") == 0;
+    const char* label = directionBakedIntoDestination ? "" : gtfs::directionLabel(arrivals.arrivals[i].direction);
     strncpy(state.arrivals[i].direction_label, label, sizeof(state.arrivals[i].direction_label) - 1);
     state.arrivals[i].minutes = arrivals.arrivals[i].minutes;
   }
@@ -237,12 +272,31 @@ void loop() {
   scrollOffset += (now - lastMs) * (config::currentConfig().scroll_speed / 1000.0f);
   lastMs = now;
 
+  // Rotation timing lives here (the fast ~60fps loop), not in networkTask
+  // (which only runs its body every 15s) - see networkTask()'s comment.
+  // "Include Clock mode in rotation" adds one extra slot at the end of the
+  // station cycle (index == station_count) that shows Clock mode regardless
+  // of the stations' own display_mode, rather than gating clock_enabled
+  // being just a dropdown-visibility toggle with no real effect.
+  const config::Config& cfgForRotation = config::currentConfig();
+  bool clockSlotExists = cfgForRotation.clock_enabled && cfgForRotation.station_count > 0;
+  int totalRotationSlots = cfgForRotation.station_count + (clockSlotExists ? 1 : 0);
+  static uint32_t lastRotationAdvanceMs = 0;
+  if (totalRotationSlots > 0 &&
+      now - lastRotationAdvanceMs > static_cast<uint32_t>(cfgForRotation.rotation_interval_sec) * 1000) {
+    lastRotationAdvanceMs = now;
+    g_rotationIndex = (g_rotationIndex.load() + 1) % totalRotationSlots;
+  }
+  bool showClockSlot = clockSlotExists && g_rotationIndex.load() == cfgForRotation.station_count;
+
   DisplayState state = buildDisplayState();
   state.scroll_offset = scrollOffset;
 
   const Layout* layout = &kArrivalBoard;
   if (state.status_message[0]) {
     layout = &kStatusLayout;
+  } else if (showClockSlot) {
+    layout = &kClock;
   } else {
     const char* mode = config::currentConfig().display_mode;
     if (strcmp(mode, "single_train") == 0) layout = &kSingleTrain;
