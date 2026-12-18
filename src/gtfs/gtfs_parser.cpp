@@ -34,11 +34,23 @@ int decodeFeedAndExtractEvents(const uint8_t* data, size_t len,
                                 long* outFeedTimestampEpoch) {
   if (scratchBufferSize < sizeof(transit_realtime_FeedMessage)) return -1;
 
-  // Zero-initialize rather than brace-init (`..._init_zero`) a second
-  // temporary of this size - this struct is large (~1.6MB) by design (see
-  // proto/gtfs-realtime.options), and every field's zero-byte state matches
-  // its documented _init_zero default here (no field relies on a non-zero
-  // proto2 "default" value we'd be skipping).
+  // This memset is NOT just defensive hygiene - it's load-bearing. Every
+  // message in gtfs-realtime.proto declares an `extensions` range, so nanopb
+  // generates a `pb_extension_t *extensions` member on every nested struct
+  // (FeedMessage, FeedHeader, FeedEntity, TripUpdate, TripDescriptor,
+  // StopTimeUpdate, ...). Plain pb_decode() (no PB_DECODE_NOINIT) resets most
+  // fields cheaply via pb_field_set_to_default(), but for an EXTENSION-typed
+  // field that function does `pb_extension_t *ext = *(pb_extension_t* const
+  // *)field->pData; while (ext != NULL) { ... ext->type->decode ... }` - it
+  // WALKS whatever pointer is already sitting in that struct member instead
+  // of just nulling it. On reused, non-zeroed PSRAM (this buffer is
+  // heap_caps_malloc'd, not calloc'd, and reused call to call) that pointer
+  // is garbage, and dereferencing it is a wild-pointer crash
+  // ("Guru Meditation Error ... LoadProhibited", confirmed on physical
+  // hardware when a `memset`-less version of this function was tried).
+  // Not something worth hand-nulling field by field across every nesting
+  // level instead - see src/gtfs/arrivals_service.cpp's feed loop for the
+  // actual fix to the watchdog-starvation issue this was blamed for.
   auto* msg = reinterpret_cast<transit_realtime_FeedMessage*>(scratchBuffer);
   memset(msg, 0, sizeof(transit_realtime_FeedMessage));
 

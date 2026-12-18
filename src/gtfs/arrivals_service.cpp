@@ -1,6 +1,8 @@
 #include "gtfs/arrivals_service.h"
 
+#include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_task_wdt.h>
 #include <time.h>
 
 #include <string.h>
@@ -117,6 +119,28 @@ ArrivalsResult fetchArrivals(const char* complexId, const char* const* routes, i
   char failedFeedNames[128] = "";
 
   for (int f = 0; f < feedUrlCount; f++) {
+    // Explicit scheduling point between feeds. A multi-feed station (e.g.
+    // Times Sq needs up to 4) does several rounds of network I/O + a
+    // multi-megabyte PSRAM memset (see gtfs_parser.cpp) back to back inside
+    // this one call; confirmed on physical hardware that without a yield
+    // here, that was enough continuous CPU time to starve another task's
+    // watchdog and reboot the board.
+    if (f > 0) delay(1);
+
+    // fetchArrivals() is called from two very different contexts: main.cpp's
+    // dedicated networkTask (fine, it owns its own time budget), and
+    // webserver.cpp's handleGetArrivals (the live preview the config site
+    // polls) - which runs directly ON the async_tcp task, since that's how
+    // ESPAsyncWebServer invokes HTTP handlers. A 4-feed request there can
+    // legitimately take 10+ seconds total, and confirmed on physical
+    // hardware that's enough to trip async_tcp's own task watchdog even
+    // though it's not "stuck" - it's just busy running our code instead of
+    // its own event loop. esp_task_wdt_reset() tells the watchdog the
+    // CURRENT task (whichever one that is) is still alive and doing
+    // legitimate work; it's a harmless no-op if that task was never
+    // registered with the watchdog in the first place (e.g. networkTask).
+    esp_task_wdt_reset();
+
     int bytesRead = net::fetchFeed(feedUrls[f], feedBuffer, kFeedBufferSize);
     if (bytesRead <= 0) {
       feedsFailed++;
