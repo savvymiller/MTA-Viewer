@@ -3,137 +3,166 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
+<meta name="color-scheme" content="dark light" />
 <title>NYC Subway Arrival Display</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%235b8def'/%3E%3Ctext x='12' y='17' font-family='-apple-system,Arial' font-size='14' font-weight='700' fill='white' text-anchor='middle'%3EL%3C/text%3E%3C/svg%3E" />
 <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-<header class="app-header">
-  <h1>NYC Subway Arrival Display</h1>
+
+<header class="site-header">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="3" width="16" height="13" rx="4"/><path d="M8 20h8M10 16v2M14 16v2"/><circle cx="8.5" cy="10" r="1"/><circle cx="15.5" cy="10" r="1"/></svg>
+    </span>
+    <div class="brand-text">
+      <span class="brand-title">NYC Subway Arrival Display</span>
+      <span class="brand-sub">Live configuration console</span>
+    </div>
+  </div>
   <span id="source-badge" class="badge badge-live">SOURCE: LIVE</span>
 </header>
 
-<main class="app-main">
-  <section class="preview-pane">
-    <div class="matrix-frame">
-      <canvas id="matrix-canvas" width="640" height="320" aria-label="64 by 32 LED matrix preview"></canvas>
+<main class="layout">
+
+  <section class="hero-card">
+    <div class="preview-pane">
+      <div class="matrix-frame">
+        <canvas id="matrix-canvas" width="640" height="320" aria-label="64 by 32 LED matrix preview"></canvas>
+      </div>
+      <p class="matrix-caption">64&times;32 pixels &middot; simulated 160&times;80&nbsp;mm panel</p>
     </div>
-    <p class="matrix-caption">64&times;32 pixels &middot; simulated 160&times;80&nbsp;mm panel</p>
+
+    <div class="quick-controls" id="controls-pane">
+      <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></svg>Display</h2>
+
+      <label class="control">
+        <span>Layout</span>
+        <select id="layout-select">
+          <option value="arrival_board">Arrival Board</option>
+          <option value="single_train">Single Train</option>
+          <option value="clock">Clock</option>
+        </select>
+      </label>
+
+      <label class="control">
+        <span>Brightness <output id="brightness-out">80%</output></span>
+        <input type="range" id="brightness-slider" min="0" max="100" value="80" />
+      </label>
+
+      <label class="control">
+        <span>Scroll speed <output id="scroll-speed-out">20 px/s</output></span>
+        <input type="range" id="scroll-speed-slider" min="0" max="60" value="20" />
+      </label>
+
+      <div class="status-line">
+        <span id="status-text">Waiting for live data...</span>
+        <span id="last-update"></span>
+      </div>
+    </div>
   </section>
 
-  <section class="controls-pane" id="controls-pane">
-    <h2>Display</h2>
+  <div class="dashboard-grid">
 
-    <label class="control">
-      <span>Layout</span>
-      <select id="layout-select">
-        <option value="arrival_board">Arrival Board</option>
-        <option value="single_train">Single Train</option>
-        <option value="clock">Clock</option>
-      </select>
-    </label>
+    <section class="card">
+      <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.1 7-12a7 7 0 1 0-14 0c0 5.9 7 12 7 12Z"/><circle cx="12" cy="9" r="2.5"/></svg>Stations</h2>
 
-    <label class="control">
-      <span>Brightness <output id="brightness-out">80%</output></span>
-      <input type="range" id="brightness-slider" min="0" max="100" value="80" />
-    </label>
-
-    <label class="control">
-      <span>Scroll speed <output id="scroll-speed-out">20 px/s</output></span>
-      <input type="range" id="scroll-speed-slider" min="0" max="60" value="20" />
-    </label>
-
-    <div class="status-line">
-      <span id="status-text">Waiting for live data...</span>
-      <span id="last-update"></span>
-    </div>
-  </section>
-</main>
-
-<main class="app-main config-main">
-  <section class="controls-pane">
-    <h2>Stations</h2>
-
-    <label class="control">
-      <span>Search stations</span>
-      <input type="text" id="station-search-input" placeholder="e.g. Times Sq, Atlantic Av" autocomplete="off" />
-    </label>
-    <div class="search-results" id="station-search-results" hidden></div>
-
-    <div id="configured-stations-list"></div>
-
-    <h2>Display</h2>
-
-    <label class="control">
-      <span>Number of arrivals shown</span>
-      <select id="num-arrivals-select">
-        <option value="1">1</option>
-        <option value="2">2</option>
-        <option value="3">3</option>
-      </select>
-    </label>
-
-    <label class="control">
-      <span>Text color</span>
-      <input type="color" id="text-color-input" value="#ffffff" />
-    </label>
-
-    <label class="control">
-      <span>Station rotation interval (seconds)</span>
-      <input type="number" id="rotation-interval-input" min="5" max="300" value="10" />
-    </label>
-
-    <label class="control control-inline">
-      <input type="checkbox" id="clock-enabled-input" checked />
-      <span>Include Clock mode in rotation</span>
-    </label>
-
-    <label class="control">
-      <span>Train destination text</span>
-      <select id="destination-style-select">
-        <option value="terminal">Terminal station (e.g. "Van Cortlandt Park-242 St")</option>
-        <option value="direction">Direction only (e.g. "UP BX")</option>
-      </select>
-    </label>
-
-    <h2>Nighttime Dimming</h2>
-
-    <label class="control control-inline">
-      <input type="checkbox" id="night-dimming-enabled-input" />
-      <span>Automatically dim at night</span>
-    </label>
-
-    <div class="form-grid">
       <label class="control">
-        <span>Start hour</span>
-        <select id="night-start-hour-select"></select>
+        <span>Search stations</span>
+        <div class="input-with-icon">
+          <svg class="field-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+          <input type="text" id="station-search-input" placeholder="e.g. Times Sq, Atlantic Av" autocomplete="off" />
+        </div>
       </label>
+      <div class="search-results" id="station-search-results" hidden></div>
+
+      <div id="configured-stations-list"></div>
+    </section>
+
+    <section class="card">
+      <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h7"/><circle cx="18" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="15" cy="18" r="1.6" fill="currentColor" stroke="none"/></svg>Arrivals &amp; Rotation</h2>
+
       <label class="control">
-        <span>End hour</span>
-        <select id="night-end-hour-select"></select>
+        <span>Number of arrivals shown</span>
+        <select id="num-arrivals-select">
+          <option value="1">1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
       </label>
-    </div>
 
-    <label class="control">
-      <span>Night brightness <output id="night-brightness-out">20%</output></span>
-      <input type="range" id="night-brightness-input" min="0" max="100" value="20" />
-    </label>
+      <label class="control">
+        <span>Text color</span>
+        <div class="color-field">
+          <input type="color" id="text-color-input" value="#ffffff" />
+        </div>
+      </label>
 
-    <div class="control">
-      <button id="save-config-btn" class="primary" type="button">Save Configuration</button>
+      <label class="control">
+        <span>Station rotation interval (seconds)</span>
+        <input type="number" id="rotation-interval-input" min="5" max="300" value="10" />
+      </label>
+
+      <label class="control control-inline switch-row">
+        <span>Include Clock mode in rotation</span>
+        <span class="switch"><input type="checkbox" id="clock-enabled-input" checked /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+      </label>
+
+      <label class="control">
+        <span>Train destination text</span>
+        <select id="destination-style-select">
+          <option value="terminal">Terminal station (e.g. "Van Cortlandt Park-242 St")</option>
+          <option value="direction">Direction only (e.g. "UP BX")</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="card">
+      <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg>Nighttime Dimming</h2>
+
+      <label class="control control-inline switch-row">
+        <span>Automatically dim at night</span>
+        <span class="switch"><input type="checkbox" id="night-dimming-enabled-input" /><span class="switch-track"><span class="switch-thumb"></span></span></span>
+      </label>
+
+      <div class="form-grid">
+        <label class="control">
+          <span>Start hour</span>
+          <select id="night-start-hour-select"></select>
+        </label>
+        <label class="control">
+          <span>End hour</span>
+          <select id="night-end-hour-select"></select>
+        </label>
+      </div>
+
+      <label class="control">
+        <span>Night brightness <output id="night-brightness-out">20%</output></span>
+        <input type="range" id="night-brightness-input" min="0" max="100" value="20" />
+      </label>
+    </section>
+
+    <section class="card">
+      <h2><svg class="h-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5a11 11 0 0 1 14 0M7.8 15.8a7 7 0 0 1 8.4 0M10.6 19a3 3 0 0 1 2.8 0"/><circle cx="12" cy="20.2" r="0.9" fill="currentColor" stroke="none"/></svg>Network &amp; Device</h2>
+      <div id="device-status" class="device-status">Connect to the local dev server to see live device status.</div>
+      <div class="control">
+        <button id="restart-btn" class="danger" type="button">Restart Device</button>
+      </div>
+    </section>
+
+  </div>
+
+  <div class="save-bar">
+    <span class="save-bar-label">Changes are previewed live - save to write them to the device.</span>
+    <div class="save-bar-actions">
       <span id="save-status" class="status-text"></span>
+      <button id="save-config-btn" class="primary" type="button">Save Configuration</button>
     </div>
-  </section>
+  </div>
 
-  <section class="controls-pane">
-    <h2>Network &amp; Device</h2>
-    <div id="device-status" class="device-status">Connect to the local dev server to see live device status.</div>
-    <div class="control">
-      <button id="restart-btn" class="danger" type="button">Restart Device</button>
-    </div>
-  </section>
 </main>
 
-<footer class="app-footer">
+<footer class="site-footer">
   <span>Firmware target: Waveshare ESP32-S3-RGB-Matrix &middot; 64&times;32 P2.5 HUB75 panel</span>
 </footer>
 
